@@ -462,7 +462,7 @@ textarea.code{font-family:var(--f-mono);font-size:.75rem;word-break:break-all}
 .tdavg small{font-family:var(--f-mono);font-size:.7rem;color:var(--muted)}
 .tdavg small.dn{color:var(--legs)} .tdavg small.upw{color:var(--lower)}
 .habs{display:flex;flex-wrap:wrap;gap:6px}
-.hab{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);color:var(--fg);font:inherit;font-size:.88rem;cursor:pointer}
+.hab{touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--bg);color:var(--fg);font:inherit;font-size:.88rem;cursor:pointer}
 .hab i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--muted);flex:0 0 auto}
 .hab[aria-pressed="true"]{border-color:var(--legs);background:var(--legs);color:var(--surface)}
 .hab[aria-pressed="true"] i{border-color:var(--surface);background:var(--surface)}
@@ -2028,20 +2028,22 @@ function renderToday(){
   var box=document.getElementById('today');if(!box||!state.plan)return;
   var day=dayIso(tdDay),e=state.daily[day]||{},H=habits();
   var lbl=tdDay===0?'Hoy':tdDay===1?'Ayer':'';
-  var a=wAvg(0,7),b=wAvg(7,7);
   var hp=habPct(Date.now()-7*864e5,Date.now());
   box.innerHTML='<div class="tdhead"><button type="button" class="calnav" id="tdprev" aria-label="Día anterior"'+(tdDay>=13?' disabled':'')+'>‹</button>'+
     '<span class="tdday"><b>'+lbl+'</b> '+fmtDay(isoT(day))+'</span>'+
     '<button type="button" class="calnav" id="tdnext" aria-label="Día siguiente"'+(tdDay===0?' disabled':'')+'>›</button></div>'+
     '<div class="tdrow"><label class="tdw"><span class="eyebrow">Peso en ayunas</span><span class="tdin"><input id="tdw" inputmode="decimal" placeholder="—" value="'+(e.w!=null?String(e.w).replace('.',','):'')+'" aria-label="Peso en ayunas en kg"><span>kg</span></span></label>'+
-    '<div class="tdavg"><span class="eyebrow">Media 7 días</span><b>'+(a!=null?fmt1(a):'—')+'</b>'+(a!=null&&b!=null?'<small class="'+(a-b<=0?'dn':'upw')+'">'+(a-b>=0?'+':'')+fmt1(a-b)+' kg vs semana anterior</small>':'<small>Apunta tu peso al menos 3 días</small>')+'</div></div>'+
+    '<div class="tdavg">'+avgInner()+'</div></div>'+
     '<div class="habs" role="group" aria-label="Hábitos">'+H.map(function(h){return '<button type="button" class="hab" aria-pressed="'+(!!(e.h&&e.h[h]))+'" data-h="'+esc(h)+'"><i aria-hidden="true"></i>'+esc(h)+'</button>';}).join('')+'</div>'+
     '<p class="note">Hábitos últimos 7 días: <b>'+(hp.pct!=null?hp.pct+' %':'—')+'</b>. Se envían a Albert en tu check-in.</p>';
   box.querySelector('#tdprev').onclick=function(){if(tdDay<13){tdDay++;renderToday();}};
   box.querySelector('#tdnext').onclick=function(){if(tdDay>0){tdDay--;renderToday();}};
-  box.querySelector('#tdw').addEventListener('change',function(ev){var v=num(ev.target.value);if(v!=null&&(v<25||v>350)){ev.target.value='';v=null;}setDaily(day,function(x){if(v==null)delete x.w;else x.w=Math.round(v*10)/10;});renderToday();renderWH();});
+  /* al guardar el peso no se redibuja la tarjeta: así el toque en un hábito no se pierde */
+  box.querySelector('#tdw').addEventListener('change',function(ev){var v=num(ev.target.value);if(v!=null&&(v<25||v>350)){ev.target.value='';v=null;}setDaily(day,function(x){if(v==null)delete x.w;else x.w=Math.round(v*10)/10;});box.querySelector('.tdavg').innerHTML=avgInner();renderWH();});
   box.querySelectorAll('.hab').forEach(function(b){b.addEventListener('click',function(){var h=b.dataset.h;setDaily(day,function(x){if(x.h[h])delete x.h[h];else x.h[h]=1;});renderToday();renderWH();});});
 }
+function avgInner(){var a=wAvg(0,7),b=wAvg(7,7);
+  return '<span class="eyebrow">Media 7 días</span><b>'+(a!=null?fmt1(a):'—')+'</b>'+(a!=null&&b!=null?'<small class="'+(a-b<=0?'dn':'upw')+'">'+(a-b>=0?'+':'')+fmt1(a-b)+' kg vs semana anterior</small>':'<small>Apunta tu peso al menos 3 días</small>');}
 function weekKey(t){var d=new Date(t);d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getTime();}
 function miniLine(pts){
   if(pts.length<2)return '<p class="empty">La gráfica aparece cuando tengas al menos 2 semanas con peso apuntado.</p>';

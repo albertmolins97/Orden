@@ -1,5 +1,5 @@
 /* Orden: red primero, copia guardada si no hay conexión */
-var C='orden-v1';
+var C='orden-v2';
 self.addEventListener('install',function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return c.addAll(['./','./index.html']);}));});
 self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});
 self.addEventListener('fetch',function(e){var r=e.request;if(r.method!=='GET')return;
