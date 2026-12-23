@@ -1843,7 +1843,7 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&tIn
    7. Vistas
    ========================================================= */
 var tabs=document.querySelectorAll('.tab');
-function show(v){
+function show(v,jump){
   document.getElementById('view-rutina').hidden=v!=='rutina';
   document.getElementById('view-registro').hidden=v!=='registro';
   document.getElementById('view-guia').hidden=v!=='guia';
@@ -1851,9 +1851,10 @@ function show(v){
   if(v==='checkin'&&state.plan)renderCheckinView();
   tabs.forEach(function(t){t.setAttribute('aria-pressed',t.dataset.v===v?'true':'false');});
   try{history.replaceState(null,'','#'+v);}catch(e){}
+  if(jump||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;}else{try{window.scrollTo({top:0,left:0,behavior:'smooth'});}catch(e){window.scrollTo(0,0);}}
 }
-tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.v);window.scrollTo(0,0);});});
-show(['#registro','#guia','#checkin'].indexOf(location.hash)>=0?location.hash.slice(1):'rutina');
+tabs.forEach(function(t){t.addEventListener('click',function(){show(t.dataset.v);});});
+show(['#registro','#guia','#checkin'].indexOf(location.hash)>=0?location.hash.slice(1):'rutina',true);
 
 /* =========================================================
    8. Fatiga
@@ -1913,7 +1914,7 @@ function renderBanner(){
   var bn=document.getElementById('banner');
   if(deloadActive()){bn.hidden=false;bn.className='banner dl';bn.innerHTML='<b>Semana de descarga</b> hasta el '+fmtDay(state.deload.end)+'. '+DLTXT;return;}
   if(fatigue().level>=2){bn.hidden=false;bn.className='banner hi';bn.innerHTML='<b>Descarga recomendada.</b> Tu registro muestra varias señales de fatiga. <button type="button" class="linkbtn" id="seefat">Ver por qué</button>';
-    document.getElementById('seefat').addEventListener('click',function(){show('registro');window.scrollTo(0,0);});return;}
+    document.getElementById('seefat').addEventListener('click',function(){show('registro');});return;}
   var st=Object.keys(EX).filter(function(id){return stalled(id)&&!suggestion(id);});
   if(st.length&&!hushed('stall')){
     var names=st.slice(0,2).map(function(id){return EX[id].name.toLowerCase();});
@@ -2640,7 +2641,7 @@ function renderCkRem(){
   if(!el)return;if(!d){el.hidden=true;return;}
   el.hidden=false;
   el.innerHTML='<b>Te toca el check-in.</b> Han pasado '+d+' días desde '+(state.ck&&state.ck.last?'el último':'que empezaste tu plan')+'. Rellénalo y envíale el código a Albert para que revise tu progreso. <button type="button" class="linkbtn" id="ckgo">Hacer el check-in</button>';
-  document.getElementById('ckgo').onclick=function(){show('checkin');window.scrollTo(0,0);};
+  document.getElementById('ckgo').onclick=function(){show('checkin');};
 }
 /* ---------- fotos de progreso (solo en este móvil) ---------- */
 var SLOTS=['Frente','Perfil','Espalda'];
