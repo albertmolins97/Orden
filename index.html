@@ -1132,7 +1132,7 @@ header p{font-size:.85rem}
     </section>
     <section>
       <h2>Tenla siempre a mano</h2>
-      <p class="note">Tus datos se guardan en este móvil, en el navegador o app desde la que abres Orden. Para no perder nada, ábrela siempre desde el mismo sitio. Lo más cómodo es añadirla a tu pantalla de inicio:</p>
+      <p class="note">Tus datos se guardan en este móvil, en el navegador o app desde la que abres Orden. Para no perder nada, ábrela siempre desde el mismo sitio. Lo más cómodo es añadirla a tu pantalla de inicio y abrirla desde el icono: entrarás directo, sin código. Si la primera vez que abres el icono te pide el código, pégalo una vez ahí y ya no te lo pedirá más.</p>
       <div id="instguide"></div>
     </section>
     <section>
@@ -1893,6 +1893,15 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&tIn
 /* =========================================================
    7. Vistas
    ========================================================= */
+/* Código de plan en la dirección (#p=ORDENPLAN1:…): en iPhone, Safari y el
+   icono de pantalla de inicio guardan los datos por separado, así que si el
+   código se pega en Safari el icono lo pediría otra vez. Llevándolo en la
+   dirección, el acceso directo lo trae consigo y se activa solo al abrirlo;
+   una vez dentro del icono se limpia de la dirección. */
+var carryCode=null,urlPlanPending=false;
+try{var hm=String(location.hash||'').match(/[#&]p=([^&]+)/);if(hm)carryCode=decodeURIComponent(hm[1]).replace(/\s+/g,'');}catch(e){}
+function isStandalone(){return !!navigator.standalone||!!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);}
+function inAppBrowser(){return /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Messenger/i.test(navigator.userAgent||'');}
 var tabs=document.querySelectorAll('.tab');
 function show(v,jump){
   document.getElementById('view-rutina').hidden=v!=='rutina';
@@ -1903,7 +1912,7 @@ function show(v,jump){
   if(v==='checkin'&&state.plan)renderCheckinView();
   if(v==='comida'&&state.plan)renderFood();
   tabs.forEach(function(t){t.setAttribute('aria-pressed',t.dataset.v===v?'true':'false');});
-  try{history.replaceState(null,'','#'+v);}catch(e){}
+  try{history.replaceState(null,'','#'+v+(carryCode&&!isStandalone()?'&p='+carryCode:''));}catch(e){}
   /* al tocar un apartado, la página se desliza suave hasta arriba del todo */
   if(jump||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)){
     window.scrollTo(0,0);
@@ -2332,8 +2341,8 @@ var onb=document.getElementById('onb'),remoteDone=false;
 function buildPlanUI(){
   var has=!!state.plan;
   document.getElementById('app').hidden=!has;
-  document.getElementById('loading').hidden=has||remoteDone;
-  if(!has){if(remoteDone&&onb.hidden)openOnb(0);return;}
+  document.getElementById('loading').hidden=has||(remoteDone&&!urlPlanPending);
+  if(!has){if(remoteDone&&!urlPlanPending&&onb.hidden)openOnb(0);return;}
   if(!onb.hidden&&!onbFromSettings)onb.hidden=true;
   renderHeader();document.getElementById('volnote').textContent='Series hechas esta semana / programadas. Solo cuenta el músculo principal de cada ejercicio.';buildCards();buildFilters();fillSettings();
   renderAll();renderToday();renderWH();renderCkRem();renderFood();
@@ -2367,7 +2376,11 @@ function drawOnb(){
       '<p class="onbp wel">Los resultados no salen de un plan perfecto, sino de cumplirlo semana tras semana. Tú pon la constancia, que del resto me encargo yo.</p>'+
       '<p class="welsign">Albert Molins</p>';
   }else{
-    h+='<h2 class="onbh">Guárdala como una app.</h2><p class="onbp">Tus datos se guardan en este móvil, en el navegador o la app desde la que abras Orden. Ábrela siempre desde el mismo sitio y lo tendrás todo cada vez que vuelvas.</p>'+INSTALL_HTML+
+    h+='<h2 class="onbh">Guárdala como una app.</h2><p class="onbp">'+(inAppBrowser()
+      ?'Estás dentro de otra app y ahí Orden no puede guardar tu plan: te pediría el código cada vez. Abre el enlace de Orden en tu navegador (Safari o Chrome), añádela a tu pantalla de inicio y pega el código una vez en el icono. A partir de ahí entrarás directo, sin código.'
+      :isStandalone()
+      ?'Ya la tienes guardada como app: tu plan queda en este móvil y cada vez que abras el icono entrarás directo, sin volver a pegar el código.'
+      :'Añádela ahora a tu pantalla de inicio y abre el icono: tu plan se cargará solo, sin volver a pegar el código. A partir de entonces abre siempre desde el icono y entrarás directo.')+'</p>'+INSTALL_HTML+
       '<p class="onbwarn">Si cambias de móvil o borras los datos del navegador, perderías tu bitácora. Haz una copia de seguridad de vez en cuando desde la pestaña <b>Guía</b>.</p>';
   }
   h+='<p class="onberr" aria-live="polite"></p><div class="onbnav">'+(st>1||(st===1&&!onbFromSettings)?'<button type="button" class="reset ghost" data-a="back">Atrás</button>':'<span></span>')+
@@ -2387,6 +2400,10 @@ function drawOnb(){
       Codec.decode(Codec.PLAN,ob.code).then(function(plan){
         if(!plan||!plan.sessions||!plan.sessions.length)throw new Error('vacío');
         applyCode(plan);
+        /* el código viaja en la dirección para que el icono de pantalla de
+           inicio se active solo la primera vez, sin volver a pegarlo */
+        carryCode=ob.code.replace(/\s+/g,'');
+        try{history.replaceState(null,'','#rutina'+(isStandalone()?'':'&p='+carryCode));}catch(e){}
         if(onbFromSettings){closeOnb();flashTop('✓ Plan actualizado a la versión del '+fmtShort(plan.ver));return;}
         ob.step=2;onb.hidden=false;document.body.classList.add('noscroll');drawOnb();
       }).catch(function(){b.disabled=false;err.textContent='Ese código no es válido. Cópialo entero desde el mensaje de Albert, incluido el principio "ORDENPLAN1:", y vuelve a pegarlo.';});
@@ -2400,9 +2417,10 @@ function drawOnb(){
 /* ---------- alta de cliente nuevo ---------- */
 function drawChoice(){
   var a=state.alta||{};
-  var iosWeb=/iP(hone|ad|od)/.test(navigator.userAgent)&&!navigator.standalone&&!(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+  var iosWeb=/iP(hone|ad|od)/.test(navigator.userAgent)&&!isStandalone();
   onb.innerHTML='<div class="onbin"><div class="onbtop">'+brandMark(28)+'</div>'+
-    (iosWeb?'<div class="onbwarn"><b>Antes de rellenar nada:</b> añade Orden a tu pantalla de inicio y ábrela desde el icono. Si lo rellenas aquí en Safari, al abrir el icono tendrás que empezar de cero.<ol class="iosl"><li>Toca el botón de compartir (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y luego <b>Añadir</b>.</li><li>Cierra Safari y abre Orden desde el icono.</li></ol></div>':'')+
+    (inAppBrowser()?'<div class="onbwarn"><b>Estás dentro de otra app</b> (WhatsApp, Instagram…): aquí Orden no puede guardar tu plan y te pediría el código cada vez que entraras. Abre este enlace en tu navegador: toca el menú (···) o el botón de compartir y elige <b>Abrir en Safari</b> o <b>Abrir en Chrome</b>. Después añádela a tu pantalla de inicio y pega el código en el icono: solo tendrás que hacerlo una vez.</div>'
+    :iosWeb?'<div class="onbwarn"><b>Antes de rellenar nada:</b> añade Orden a tu pantalla de inicio y ábrela desde el icono para pegar el código ahí; así queda guardado en el icono y no te lo pedirá cada vez que entres. Si rellenas tu ficha aquí en Safari, al abrir el icono tendrás que empezar de cero.<ol class="iosl"><li>Toca el botón de compartir (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y luego <b>Añadir</b>.</li><li>Cierra Safari y abre Orden desde el icono.</li></ol></div>':'')+
     '<h2 class="onbh">Te doy la bienvenida a tu asesoría.</h2><p class="onbp">'+esc(BRAND.by)+' te diseña el plan a ti. Para empezar, dinos en qué punto estás.</p>'+
     '<div class="tpls"><button type="button" class="tpl" data-go="A"><span class="tplh"><b>Es mi primera vez: quiero darme de alta</b></span><span class="tpld">Rellena tu ficha (5 minutos) y envíasela a Albert para que diseñe tu plan.</span></button>'+
     (a.code?'<button type="button" class="tpl" data-go="A2"><span class="tplh"><b>Ver mi código de alta</b><span class="tag">'+(a.sentAt?'Enviado el '+fmtShort(a.sentAt):'Generado el '+fmtShort(a.at)+' · pendiente de enviar')+'</span></span><span class="tpld">'+(a.sentAt?'Por si necesitas volver a copiarlo.':'Todavía no consta como enviado: cópialo y mándaselo a Albert por privado.')+'</span></button>':'')+
@@ -2903,6 +2921,23 @@ function makeCollage(a,b){
   }).catch(function(){out.innerHTML='<p class="note">No se ha podido crear la comparativa.</p>';});
 }
 loadPhotos().then(renderPhotos);
+
+/* Si la dirección trae el código (acceso directo recién creado o enlace de
+   Albert), el plan se activa solo: sin pegarlo y sin pasar por la bienvenida.
+   Solo se aplica si aún no hay plan o si es una versión más nueva del mismo
+   cliente, para que un acceso directo viejo no pise un plan actualizado. */
+if(carryCode){
+  urlPlanPending=true;
+  Codec.decode(Codec.PLAN,carryCode).then(function(plan){
+    urlPlanPending=false;
+    if(!plan||!plan.sessions||!plan.sessions.length)throw new Error('vacío');
+    var cur=state.plan;
+    if(!cur||(cur.cid===plan.cid&&(+plan.ver||0)>(+cur.ver||0))){
+      var had=!!cur;applyCode(plan);
+      flashTop(had?'✓ Plan actualizado a la versión del '+fmtShort(plan.ver):'✓ Tu plan está activado. A partir de ahora entrarás directo, sin código.');
+    }else buildPlanUI();
+  }).catch(function(){urlPlanPending=false;carryCode=null;buildPlanUI();});
+}
 
 buildPlanUI();
 
