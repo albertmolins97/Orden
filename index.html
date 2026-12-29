@@ -1165,7 +1165,7 @@ header p{font-size:.85rem}
       <h2>Ajustes</h2>
       <label class="eyebrow" for="sethandle">Tu usuario de Instagram (para las historias)</label><input id="sethandle" class="shinput" placeholder="@tuusuario">
       <div class="ctarow"><button type="button" class="reset ghost" id="setplan">Actualizar mi plan</button></div>
-      <p class="note">¿Este plan no es tuyo, o quieres empezar de cero? Quítalo de este dispositivo y volverás a la pantalla de inicio. Tu bitácora se conserva; para volver a entrar, pega tu código otra vez.</p>
+      <p class="note">¿Este plan no es tuyo, o quieres empezar de cero? Quítalo de este dispositivo y volverás a la pantalla de inicio. Tu bitácora, tus comidas y tus pesos se conservan; para volver a entrar, pega tu código otra vez.</p>
       <div class="ctarow"><button type="button" class="reset ghost" id="setremove">Quitar este plan de este dispositivo</button></div>
     </section>
     <section>
@@ -1447,21 +1447,22 @@ var GOALS=[['musculo','Ganar músculo'],['grasa','Perder grasa'],['fuerza','Gana
 var DEF_HABITS=['Proteína del día','Pasos del día','Agua','Dormir 7 h o más'];
 var ckForm={};
 var KEY='ordencli-v1', LKEY='ordencli-registro-v1', SKEY='ordencli-sync';
-var state={sets:{},kg:{},setlog:{},t:0,check:{},rpe:{},deload:null,routine:null,notes:{},top:{},start:{},plan:null,share:null,hush:{},miles:{},ck:{},alta:{},daily:{},food:{},foods:[]};
+var state={sets:{},kg:{},setlog:{},t:0,check:{},rpe:{},deload:null,routine:null,notes:{},top:{},start:{},plan:null,share:null,hush:{},miles:{},ck:{},alta:{},daily:{},food:{},foods:[],histSeen:[],planGot:{}};
 var log=[];
 var docRef=null, logCol=null, pushTimer=null;
 
 function clean(o){return JSON.parse(JSON.stringify(o));}
 function adopt(src){
-  ['sets','kg','setlog','check','rpe','notes','top','start','hush','miles','ck','alta','daily','food'].forEach(function(k){state[k]=src[k]||{};});
+  ['sets','kg','setlog','check','rpe','notes','top','start','hush','miles','ck','alta','daily','food','planGot'].forEach(function(k){state[k]=src[k]||{};});
   state.t=src.t||0; state.deload=src.deload||null; state.routine=src.routine||null; state.share=src.share||null; state.plan=src.plan||null;
   state.foods=Array.isArray(src.foods)?src.foods:[];
+  state.histSeen=Array.isArray(src.histSeen)?src.histSeen:[];
 }
 try{var raw=localStorage.getItem(KEY);if(raw)adopt(JSON.parse(raw));}catch(e){}
 try{var rl=localStorage.getItem(LKEY);if(rl)log=JSON.parse(rl)||[];}catch(e){}
 
 function routine(){return state.routine||{};}
-function snapshot(){return clean({sets:state.sets,kg:state.kg,setlog:state.setlog,t:state.t,check:state.check,rpe:state.rpe,deload:state.deload,routine:state.routine,notes:state.notes,top:state.top,start:state.start,share:state.share,plan:state.plan,hush:state.hush,miles:state.miles,ck:state.ck,alta:state.alta,daily:state.daily,food:state.food,foods:state.foods});}
+function snapshot(){return clean({sets:state.sets,kg:state.kg,setlog:state.setlog,t:state.t,check:state.check,rpe:state.rpe,deload:state.deload,routine:state.routine,notes:state.notes,top:state.top,start:state.start,share:state.share,plan:state.plan,hush:state.hush,miles:state.miles,ck:state.ck,alta:state.alta,daily:state.daily,food:state.food,foods:state.foods,histSeen:state.histSeen,planGot:state.planGot});}
 
 var status=document.createElement('span');status.className='sync';status.textContent='Guardado en este dispositivo';
 document.querySelector('header').appendChild(status);
@@ -2390,7 +2391,7 @@ function drawOnb(){
   var h='<div class="onbin"><div class="onbtop">'+brandMark(28)+'<span class="onbsteps">'+(onbFromSettings?'Actualizar plan':'Paso '+st+' de 3')+'</span>'+(onbFromSettings?'<button type="button" class="reset ghost" data-a="cancel">Cancelar</button>':'')+'</div>';
   if(st===1){
     h+='<h2 class="onbh">'+(onbFromSettings?'Pega tu nuevo plan.':'Te doy la bienvenida a tu asesoría.')+'</h2>'+
-      '<p class="onbp">'+(onbFromSettings?'Pega el código que te ha enviado Albert. Tu bitácora, tus pesos y tus notas se conservan.':'Albert te ha enviado un código con tu plan personalizado. Pégalo aquí para activarlo.')+'</p>'+
+      '<p class="onbp">'+(onbFromSettings?'Pega el código que te ha enviado Albert. Tu bitácora, tus comidas, tus pesos y tus notas se conservan.':'Albert te ha enviado un código con tu plan personalizado. Pégalo aquí para activarlo.')+'</p>'+
       '<label class="eyebrow" for="ob-code">Código de tu plan</label><textarea id="ob-code" class="askq code" rows="5" placeholder="ORDENPLAN1:…" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>';
   }else if(st===2){
     var nm=esc(String((state.plan&&state.plan.name)||'').trim().split(/\s+/)[0]||'');
@@ -2403,6 +2404,7 @@ function drawOnb(){
         '<li><b>Check-in cada 15 días.</b> En la pestaña Check-in generas tu código y me lo envías. Te respondo en un máximo de 48 h con lo que va bien, lo que ajustamos y tu prioridad para las dos semanas siguientes.</li>'+
         '<li><b>Dudas.</b> Escríbeme por mensaje directo cuando lo necesites. Respondo en menos de 24 h entre semana; los domingos, solo urgencias.</li>'+
       '</ol>'+
+      (lastSeed&&(lastSeed.sessions||lastSeed.food)?'<p class="onbp wel"><b>Tu historial ya está dentro.</b>'+seedMsg(lastSeed)+' Lo ves en Bitácora y en Comida.</p>':'')+
       '<p class="onbp wel">Los resultados no salen de un plan perfecto, sino de cumplirlo semana tras semana. Tú pon la constancia, que del resto me encargo yo.</p>'+
       '<p class="welsign">Albert Molins</p>';
   }else{
@@ -2430,12 +2432,12 @@ function drawOnb(){
       Codec.decode(Codec.PLAN,ob.code).then(function(plan){
         if(!plan||!plan.sessions||!plan.sessions.length)throw new Error('vacío');
         forgetRemoved();
-        applyCode(plan);
+        var seeded=applyCode(plan);
         /* el código viaja en la dirección para que el icono de pantalla de
            inicio se active solo la primera vez, sin volver a pegarlo */
         carryCode=ob.code.replace(/\s+/g,'');
         try{history.replaceState(null,'','#rutina'+(isStandalone()?'':'&p='+carryCode));}catch(e){}
-        if(onbFromSettings){closeOnb();flashTop('✓ Plan actualizado a la versión del '+fmtShort(plan.ver));return;}
+        if(onbFromSettings){closeOnb();flashTop('✓ Plan actualizado a la versión del '+fmtShort(plan.ver)+seedMsg(seeded));return;}
         ob.step=2;onb.hidden=false;document.body.classList.add('noscroll');drawOnb();
       }).catch(function(){b.disabled=false;err.textContent='Ese código no es válido. Cópialo entero desde el mensaje de Albert, incluido el principio "ORDENPLAN1:", y vuelve a pegarlo.';});
       return;
@@ -2502,6 +2504,137 @@ function drawAlta(){
   var first=onb.querySelector('[data-k]');if(first&&ob.step==='A'&&!first.value)setTimeout(function(){try{first.focus();}catch(e){}},50);
 }
 
+/* ---------- historial que viaja en el código del plan ----------
+   El payload puede llevar un campo hist con lo que la persona ya traía
+   hecho (p. ej. Albert pasando su rutina anterior a Orden, o un cliente
+   que ya entrenaba): sesiones hechas, comidas por día y pesos.
+   Formato:
+     hist:{log:[{id,date,s,label,color,ex:[{id,name,kg,done,n,m,top,sl}],
+                 done,total,check,rpe,dur,deload}],
+           food:{'2026-12-28':[{id,slot,name,port,kcal,p,c,f}]},
+           kg:{idEjercicio:'80'}, daily:{'2026-12-28':{w:84.6,h:{}}},
+           notes:{idEjercicio:'…'}, foods:[habituales]}
+   Se siembra sin duplicar y sin pisar lo que ya haya en el móvil: lo
+   local manda. Cada id sembrado queda en state.histSeen, así repegar el
+   mismo código no duplica y borrar una sesión sembrada no la resucita. */
+var lastSeed=null;
+function seedMsg(r){
+  if(!r||(!r.sessions&&!r.food))return '';
+  var parts=[];
+  if(r.sessions)parts.push(r.sessions+(r.sessions===1?' sesión':' sesiones'));
+  if(r.food)parts.push('comidas de '+r.foodDays+(r.foodDays===1?' día':' días'));
+  return ' Ya tienes dentro '+parts.join(' y ')+'.';
+}
+function seedHist(hist){
+  var res={sessions:0,food:0,foodDays:0};
+  if(!hist||typeof hist!=='object')return res;
+  if(!Array.isArray(state.histSeen))state.histSeen=[];
+  var seen={};state.histSeen.forEach(function(id){seen[id]=1;});
+  function mark(id){if(!seen[id]){seen[id]=1;state.histSeen.push(id);}}
+  /* sesiones hechas → bitácora (calendario, récords y siguiente sesión
+     salen de ahí, así que quedan marcadas sin tocar nada más) */
+  if(Array.isArray(hist.log)){
+    var have={};log.forEach(function(e){have[e.id]=1;});
+    var add=[];
+    hist.log.forEach(function(e,i){
+      if(!e||!(+e.date>0)||!e.s||!Array.isArray(e.ex))return;
+      var id=String(e.id||('hist-'+e.date+'-'+e.s+'-'+i));
+      if(have[id]||seen[id]){mark(id);return;}
+      var ex=e.ex.filter(function(x){return x&&x.id;}).map(function(x){
+        var o={id:String(x.id),name:String(x.name||x.id),kg:x.kg==null?'':String(x.kg),
+          done:Math.max(0,Math.round(+x.done||0)),n:Math.max(1,Math.round(+x.n||+x.done||1)),m:x.m||'Otro'};
+        if(x.top)o.top=true;
+        if(Array.isArray(x.sl))o.sl=x.sl;
+        return o;
+      });
+      if(!ex.length)return;
+      var entry={id:id,date:+e.date,s:String(e.s),label:e.label||String(e.s),color:e.color||'push',ex:ex,
+        done:e.done!=null?Math.max(0,Math.round(+e.done)):ex.reduce(function(a,x){return a+x.done;},0),
+        total:e.total!=null?Math.max(0,Math.round(+e.total)):ex.reduce(function(a,x){return a+x.n;},0)};
+      if(e.check&&typeof e.check==='object')entry.check=e.check;
+      if(+e.rpe>0)entry.rpe=+e.rpe;
+      if(+e.dur>0)entry.dur=+e.dur;
+      if(e.deload)entry.deload=true;
+      add.push(entry);have[id]=1;mark(id);
+    });
+    if(add.length){log=log.concat(add);sortLog();saveLog();add.forEach(putEntry);res.sessions=add.length;}
+  }
+  /* comidas por día → conteo de la pestaña Comida */
+  if(hist.food&&typeof hist.food==='object'){
+    var food=Object.assign({},state.food||{}),foodChanged=false;
+    Object.keys(hist.food).forEach(function(day){
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Array.isArray(hist.food[day]))return;
+      var arr=(food[day]||[]).slice(),haveF={},addedDay=0;
+      arr.forEach(function(e){if(e.id)haveF[e.id]=1;});
+      hist.food[day].forEach(function(e,i){
+        if(!e||!e.name)return;
+        var id=String(e.id||('histf-'+day+'-'+i+'-'+(e.slot||'')+'-'+e.name));
+        if(haveF[id]||seen[id]){mark(id);return;}
+        arr.push({id:id,slot:['desayuno','comida','merienda','cena'].indexOf(e.slot)>=0?e.slot:'comida',
+          name:String(e.name),port:e.port?String(e.port):'',
+          kcal:Math.max(0,Math.round(+e.kcal||0)),p:Math.max(0,Math.round(+e.p||0)),
+          c:Math.max(0,Math.round(+e.c||0)),f:Math.max(0,Math.round(+e.f||0))});
+        haveF[id]=1;mark(id);addedDay++;res.food++;
+      });
+      if(addedDay){food[day]=arr;foodChanged=true;res.foodDays++;}
+    });
+    if(foodChanged)state.food=food;
+  }
+  /* pesos de referencia: los de hist.kg y, para los ejercicios que
+     falten, el último peso registrado en la bitácora. Solo rellena
+     huecos: un peso ya apuntado en el móvil no se pisa. */
+  var kg=Object.assign({},state.kg||{}),kgChanged=false;
+  var kgIn=(hist.kg&&typeof hist.kg==='object')?hist.kg:{};
+  Object.keys(kgIn).forEach(function(id){
+    if((kg[id]==null||kg[id]==='')&&kgIn[id]!=null&&kgIn[id]!==''){kg[id]=String(kgIn[id]);kgChanged=true;}
+  });
+  if(res.sessions)log.forEach(function(e){(e.ex||[]).forEach(function(x){
+    if(x.done>0&&num(x.kg)!=null&&(kg[x.id]==null||kg[x.id]==='')){kg[x.id]=String(x.kg);kgChanged=true;}
+  });});
+  if(kgChanged)state.kg=kg;
+  /* peso diario y hábitos: se fusionan día a día, lo local manda */
+  if(hist.daily&&typeof hist.daily==='object'){
+    var daily=Object.assign({},state.daily||{}),dailyChanged=false;
+    Object.keys(hist.daily).forEach(function(day){
+      var src=hist.daily[day];
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!src||typeof src!=='object')return;
+      var cur=Object.assign({},daily[day]||{});cur.h=Object.assign({},cur.h||{});
+      if(cur.w==null&&+src.w>=25&&+src.w<=350){cur.w=Math.round(+src.w*10)/10;dailyChanged=true;}
+      if(src.h&&typeof src.h==='object')Object.keys(src.h).forEach(function(h){
+        if(src.h[h]&&!cur.h[h]){cur.h[h]=1;dailyChanged=true;}
+      });
+      if(cur.w!=null||Object.keys(cur.h).length)daily[day]=cur;
+    });
+    if(dailyChanged)state.daily=daily;
+  }
+  if(hist.notes&&typeof hist.notes==='object'){
+    var notes=Object.assign({},state.notes||{}),notesChanged=false;
+    Object.keys(hist.notes).forEach(function(id){
+      if(!notes[id]&&hist.notes[id]){notes[id]=String(hist.notes[id]);notesChanged=true;}
+    });
+    if(notesChanged)state.notes=notes;
+  }
+  if(Array.isArray(hist.foods)&&hist.foods.length){
+    var foods=(state.foods||[]).slice(),haveFood={};
+    foods.forEach(function(f){haveFood[f.barcode||String(f.name||'').toLowerCase()]=1;});
+    hist.foods.forEach(function(f){
+      if(!f||!f.name)return;
+      var k=f.barcode||String(f.name).toLowerCase();
+      if(!haveFood[k]){foods.push(f);haveFood[k]=1;}
+    });
+    state.foods=foods.slice(0,40);
+  }
+  /* los hitos que el historial ya supera no saltan como si fueran nuevos */
+  if(res.sessions&&typeof MILES!=='undefined'){
+    var n=log.filter(function(e){return !e.deload;}).length;
+    var miles=Object.assign({},state.miles||{});
+    MILES.forEach(function(x){if(n>=x[0]&&!miles[x[0]])miles[x[0]]=Date.now();});
+    state.miles=miles;
+  }
+  if(state.histSeen.length>3000)state.histSeen=state.histSeen.slice(-3000);
+  return res;
+}
+
 function applyCode(p){
   var keep=state.plan&&state.plan.cid===p.cid;
   var r={};
@@ -2509,11 +2642,23 @@ function applyCode(p){
     r[x.id]=(x.ex||[]).map(function(e){return {id:e.id,name:e.name,tip:e.tip||'',sets:Math.max(1,+e.sets||3),reps:e.reps||'8–12',rir:e.rir||'1–2',rest:+e.rest||0,m:e.m||'Otro',cnote:e.cnote||''};});
     return {id:x.id,label:x.label,focus:x.focus||'',color:COLORS[i%COLORS.length],note:x.note||''};
   });
-  state.plan={tpl:'coach',tplName:'Plan diseñado por '+BRAND.by,cid:p.cid,ver:p.ver,days:+p.days||4,name:p.name||'',goal:p.goal||'',msg:p.msg||'',nut:p.nut||null,habits:Array.isArray(p.habits)&&p.habits.length?p.habits:null,got:keep?(state.plan.got||null):Date.now(),
-    handle:keep?(state.plan.handle||''):'',sessions:sessions};
+  /* cuándo entró cada plan por primera vez, para que ir y volver entre
+     planes (p. ej. Albert probando el de un cliente) no reinicie el
+     aviso de check-in de ninguno */
+  var gotMap=Object.assign({},state.planGot||{});
+  if(p.cid&&!gotMap[p.cid])gotMap[p.cid]=keep?(state.plan.got||Date.now()):Date.now();
+  state.planGot=gotMap;
+  state.plan={tpl:'coach',tplName:'Plan diseñado por '+BRAND.by,cid:p.cid,ver:p.ver,days:+p.days||4,name:p.name||'',goal:p.goal||'',msg:p.msg||'',nut:p.nut||null,habits:Array.isArray(p.habits)&&p.habits.length?p.habits:null,got:(p.cid&&gotMap[p.cid])||Date.now(),
+    handle:keep?(state.plan.handle||''):((state.share&&state.share.handle)||''),sessions:sessions};
   state.routine=r;
-  if(!keep){state.sets={};state.top={};state.start={};state.check={};state.rpe={};state.food={};}
+  /* Cambiar de plan no borra nada de la persona: bitácora, comidas,
+     pesos, notas, hábitos y series en curso se conservan tal cual.
+     Antes, al pegar un plan de otro cliente se borraban las comidas
+     apuntadas probando la app. */
+  var seeded=seedHist(p.hist||p.seed);
+  lastSeed=seeded;
   save();applyPlan();buildPlanUI();
+  return seeded;
 }
 function flashTop(t){var el=document.getElementById('topmsg');el.textContent=t;el.hidden=false;clearTimeout(flashTop.t);flashTop.t=setTimeout(function(){el.hidden=true;},4000);}
 
@@ -2539,7 +2684,8 @@ document.getElementById('setplan').addEventListener('click',function(){openOnb(1
    persona (p. ej. al probar su código) o se quiere empezar de cero. Se
    recuerda qué plan se quitó para que el código que viaja en la dirección
    del icono no lo reactive solo al reabrir; pegar el código a mano sí lo
-   vuelve a activar. La bitácora y la ficha de alta se conservan. */
+   vuelve a activar. Quitar el plan no borra lo registrado: bitácora,
+   comidas, pesos, notas y ficha de alta se conservan. */
 var RKEY='ordencli-plan-quitado';
 function removedPlan(){try{return JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){return null;}}
 function forgetRemoved(){try{localStorage.removeItem(RKEY);}catch(e){}}
@@ -2550,7 +2696,7 @@ rmBtn.addEventListener('click',function(){
   clearTimeout(rmTimer);rmDisarm();
   var p=state.plan;
   if(p&&p.cid){try{localStorage.setItem(RKEY,JSON.stringify({cid:p.cid,ver:+p.ver||0}));}catch(e){}}
-  state.plan=null;state.routine=null;state.sets={};state.top={};state.start={};state.check={};state.rpe={};state.notes={};state.food={};state.ck={};state.deload=null;
+  state.plan=null;state.routine=null;state.deload=null;
   carryCode=null;
   save();applyPlan();buildPlanUI();show('rutina',true);openOnb(0);
 });
@@ -3357,8 +3503,10 @@ loadPhotos().then(renderPhotos);
 
 /* Si la dirección trae el código (acceso directo recién creado o enlace de
    Albert), el plan se activa solo: sin pegarlo y sin pasar por la bienvenida.
-   Solo se aplica si aún no hay plan o si es una versión más nueva del mismo
-   cliente, para que un acceso directo viejo no pise un plan actualizado. */
+   Se aplica si aún no hay plan, si es de otro cliente (abrir su enlace es
+   pedir ese plan, y cambiar no borra nada), si es una versión más nueva
+   del mismo cliente, o si la misma versión trae historial por sembrar.
+   Un acceso directo viejo del mismo cliente no pisa un plan actualizado. */
 if(carryCode){
   urlPlanPending=true;
   Codec.decode(Codec.PLAN,carryCode).then(function(plan){
@@ -3371,9 +3519,10 @@ if(carryCode){
       carryCode=null;
       try{history.replaceState(null,'','#'+(String(location.hash||'').slice(1).split('&')[0]||'rutina'));}catch(e){}
       buildPlanUI();
-    }else if(!cur||(cur.cid===plan.cid&&(+plan.ver||0)>(+cur.ver||0))){
-      var had=!!cur;applyCode(plan);
-      flashTop(had?'✓ Plan actualizado a la versión del '+fmtShort(plan.ver):'✓ '+(plan.name?'Plan de '+plan.name+' activado':'Tu plan está activado')+'. A partir de ahora entrarás directo, sin código.');
+    }else if(!cur||cur.cid!==plan.cid||(+plan.ver||0)>(+cur.ver||0)||((plan.hist||plan.seed)&&(+plan.ver||0)>=(+cur.ver||0))){
+      var had=!!cur,sameCid=cur&&cur.cid===plan.cid;
+      var seededUrl=applyCode(plan);
+      flashTop((had&&sameCid?'✓ Plan actualizado a la versión del '+fmtShort(plan.ver):'✓ '+(plan.name?'Plan de '+plan.name+' activado':'Tu plan está activado')+'. A partir de ahora entrarás directo, sin código.')+seedMsg(seededUrl));
     }else buildPlanUI();
   }).catch(function(){urlPlanPending=false;carryCode=null;buildPlanUI();});
 }
