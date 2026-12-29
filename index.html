@@ -534,6 +534,7 @@ header p{font-size:.875rem;line-height:1.45;color:var(--muted)}
 .reset.ghost{background:transparent;border-color:var(--line);color:var(--fg);
   font-family:var(--f-mono);font-size:.875rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase}
 .reset:disabled{opacity:.4;cursor:default}
+.reset.ghost.armed{border-color:var(--red);color:var(--red)}
 a.reset{text-decoration:none}
 .del,.xt,.fchip,.seg button{min-height:38px;border-radius:999px}
 .del{padding:8px 12px;color:var(--muted)}
@@ -1139,6 +1140,8 @@ header p{font-size:.85rem}
       <h2>Ajustes</h2>
       <label class="eyebrow" for="sethandle">Tu usuario de Instagram (para las historias)</label><input id="sethandle" class="shinput" placeholder="@tuusuario">
       <div class="ctarow"><button type="button" class="reset ghost" id="setplan">Actualizar mi plan</button></div>
+      <p class="note">¿Este plan no es tuyo, o quieres empezar de cero? Quítalo de este dispositivo y volverás a la pantalla de inicio. Tu bitácora se conserva; para volver a entrar, pega tu código otra vez.</p>
+      <div class="ctarow"><button type="button" class="reset ghost" id="setremove">Quitar este plan de este dispositivo</button></div>
     </section>
     <section>
       <h2>Copia de seguridad</h2>
@@ -2399,6 +2402,7 @@ function drawOnb(){
       b.disabled=true;err.textContent='';
       Codec.decode(Codec.PLAN,ob.code).then(function(plan){
         if(!plan||!plan.sessions||!plan.sessions.length)throw new Error('vacío');
+        forgetRemoved();
         applyCode(plan);
         /* el código viaja en la dirección para que el icono de pantalla de
            inicio se active solo la primera vez, sin volver a pegarlo */
@@ -2504,6 +2508,25 @@ function fillSettings(){
   renderCoach();renderCheckinView();
 }
 document.getElementById('setplan').addEventListener('click',function(){openOnb(1,true);});
+/* Quitar el plan de este dispositivo: para cuando se activó el plan de otra
+   persona (p. ej. al probar su código) o se quiere empezar de cero. Se
+   recuerda qué plan se quitó para que el código que viaja en la dirección
+   del icono no lo reactive solo al reabrir; pegar el código a mano sí lo
+   vuelve a activar. La bitácora y la ficha de alta se conservan. */
+var RKEY='ordencli-plan-quitado';
+function removedPlan(){try{return JSON.parse(localStorage.getItem(RKEY)||'null');}catch(e){return null;}}
+function forgetRemoved(){try{localStorage.removeItem(RKEY);}catch(e){}}
+var rmBtn=document.getElementById('setremove'),rmArmed=false,rmTimer=null;
+function rmDisarm(){rmArmed=false;rmBtn.textContent='Quitar este plan de este dispositivo';rmBtn.classList.remove('armed');}
+rmBtn.addEventListener('click',function(){
+  if(!rmArmed){rmArmed=true;rmBtn.textContent='¿Seguro? Toca otra vez para quitarlo';rmBtn.classList.add('armed');clearTimeout(rmTimer);rmTimer=setTimeout(rmDisarm,4000);return;}
+  clearTimeout(rmTimer);rmDisarm();
+  var p=state.plan;
+  if(p&&p.cid){try{localStorage.setItem(RKEY,JSON.stringify({cid:p.cid,ver:+p.ver||0}));}catch(e){}}
+  state.plan=null;state.routine=null;state.sets={};state.top={};state.start={};state.check={};state.rpe={};state.notes={};state.food={};state.ck={};state.deload=null;
+  carryCode=null;
+  save();applyPlan();buildPlanUI();show('rutina',true);openOnb(0);
+});
 document.getElementById('sethandle').addEventListener('change',function(e){state.plan=Object.assign({},state.plan,{handle:cleanHandle(e.target.value)});var sp=Object.assign({},state.share||{});sp.handle=state.plan.handle;state.share=sp;save();e.target.value=state.plan.handle;});
 function cleanHandle(h){h=String(h||'').trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i,'').replace(/\/.*$/,'').replace(/^@+/,'');return h?'@'+h:'';}
 
@@ -2933,10 +2956,16 @@ if(carryCode){
   Codec.decode(Codec.PLAN,carryCode).then(function(plan){
     urlPlanPending=false;
     if(!plan||!plan.sessions||!plan.sessions.length)throw new Error('vacío');
-    var cur=state.plan;
-    if(!cur||(cur.cid===plan.cid&&(+plan.ver||0)>(+cur.ver||0))){
+    var cur=state.plan,rm=removedPlan();
+    if(rm&&plan.cid===rm.cid&&(+plan.ver||0)<=(+rm.ver||0)){
+      /* este plan se quitó a mano de este dispositivo: el código de la
+         dirección no lo reactiva; solo vuelve si se pega a mano */
+      carryCode=null;
+      try{history.replaceState(null,'','#'+(String(location.hash||'').slice(1).split('&')[0]||'rutina'));}catch(e){}
+      buildPlanUI();
+    }else if(!cur||(cur.cid===plan.cid&&(+plan.ver||0)>(+cur.ver||0))){
       var had=!!cur;applyCode(plan);
-      flashTop(had?'✓ Plan actualizado a la versión del '+fmtShort(plan.ver):'✓ Tu plan está activado. A partir de ahora entrarás directo, sin código.');
+      flashTop(had?'✓ Plan actualizado a la versión del '+fmtShort(plan.ver):'✓ '+(plan.name?'Plan de '+plan.name+' activado':'Tu plan está activado')+'. A partir de ahora entrarás directo, sin código.');
     }else buildPlanUI();
   }).catch(function(){urlPlanPending=false;carryCode=null;buildPlanUI();});
 }
