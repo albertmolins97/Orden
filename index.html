@@ -1171,6 +1171,14 @@ header p{font-size:.85rem}
 .fold[open]>summary .chev{transform:none}
 .foldbody{display:flex;flex-direction:column;gap:14px;margin-top:14px}
 .fold.mups ul{margin-top:2px}
+
+/* desplegables de Comida: las opciones en porciones y apuntar a mano
+   van cerrados, igual que Comidas habituales, para que la pestaña
+   se lea de un vistazo y se abra solo lo que se va a usar */
+#food{display:flex;flex-direction:column;gap:10px}
+.fhabbody.fportbody,.fhabbody.fmanual{gap:10px;padding-top:4px}
+.fportbody .meal{background:var(--bg)}
+.fbtnrow{grid-template-columns:1fr}
 </style>
 
 <div class="wrap">
@@ -1325,7 +1333,7 @@ header p{font-size:.85rem}
         <li><b>Al acabar, puntúa el esfuerzo y pulsa Terminar sesión.</b> Se guarda en tu bitácora con fecha, pesos y duración.</li>
         <li><b>Comparte tu entreno.</b> Con <b>Crear historia</b> generas una imagen lista para tus historias de Instagram.</li>
         <li><b>Cada mañana, apunta tu peso y tus hábitos.</b> En la tarjeta <b>Hoy</b>, arriba de la rutina. Cuenta la media semanal, no el peso de un día.</li>
-        <li><b>Come sin pensar.</b> En la pestaña <b>Comida</b> tienes opciones cerradas para desayuno, comida, merienda y cena, con los gramos ya calculados. Toca <b>Añadir</b> y se apunta en tu conteo del día; si comes otra cosa, apúntala a mano: escanea su código de barras o su QR con la cámara, búscala por nombre o copia los valores por 100 g de la etiqueta y pon los gramos que comes, que el total se calcula solo. Todo queda guardado en <b>Comidas habituales</b> para repetirlo con un toque. Y si siempre juntas los mismos ingredientes —un batido de leche, proteína y ColaCao—, toca <b>Crear comida</b>, júntalos una vez con sus gramos y después lo apuntas como una sola comida, sin entrar cada ingrediente por separado. Si ya apuntada comes más o menos, toca esa comida en el conteo y modifica sus cantidades: gramos, raciones o el total a mano.</li>
+        <li><b>Come sin pensar.</b> En la pestaña <b>Comida</b>, despliega <b>Opciones en porciones</b>: tienes opciones cerradas para desayuno, comida, merienda y cena, con los gramos ya calculados. Toca <b>Añadir</b> y se apunta en tu conteo del día; si comes otra cosa, despliega <b>Apuntar a mano</b>: escanea su código de barras o su QR con la cámara, búscala por nombre o copia los valores por 100 g de la etiqueta y pon los gramos que comes, que el total se calcula solo. Todo queda guardado en <b>Comidas habituales</b> para repetirlo con un toque. Y si siempre juntas los mismos ingredientes —un batido de leche, proteína y ColaCao—, toca <b>Crear comida</b>, júntalos una vez con sus gramos y después lo apuntas como una sola comida, sin entrar cada ingrediente por separado. Si ya apuntada comes más o menos, toca esa comida en el conteo y modifica sus cantidades: gramos, raciones o el total a mano.</li>
         <li><b>Cada 15 días, haz tu check-in.</b> En la pestaña <b>Check-in</b> apuntas cómo te encuentras, haces tus fotos de progreso y le envías el código a Albert. La app te avisa cuando toca.</li>
         <li><b>Revisa cómo vas.</b> En <b>Bitácora</b> tienes calendario, récords, fatiga y el análisis de "¿Cómo voy?".</li>
       </ol>
@@ -2922,7 +2930,7 @@ var FOOD_EQ=[
   ['Hidratos','300 g arroz cocido = 260 g pasta cocida = 500 g patata = 450 g boniato = 155 g pan integral.'],
   ['Grasas','10 g aceite de oliva = 15 g nueces o almendras = 50 g aguacate.']
 ];
-var foodOff=0,foodSlot=null,foodManual=false,foodMsg='',foodErr='',foodHabOpen=false,habDelArm='',foodEdit=null,mealBuild=null;
+var foodOff=0,foodSlot=null,foodManual=false,foodMsg='',foodErr='',foodHabOpen=false,foodPortOpen=false,habDelArm='',foodEdit=null,mealBuild=null;
 var fmManualMode='per100',fmManualVals={name:'',grams:'100',kcal:'',p:'',c:'',f:''};
 function foodTargets(){var n=(state.plan&&state.plan.nut)||{};return{kcal:+n.kcal||2800,p:+n.p||145,c:+n.c||0,f:+n.f||0};}
 function foodScale(){var t=foodTargets();return Math.max(.6,Math.min(1.4,t.kcal/2800));}
@@ -3160,7 +3168,10 @@ function saveFoodEdit(){
   foodErr='';foodEdit=null;save();renderFood();
 }
 function renderFood(){
-  var box=document.getElementById('food');if(!box||!state.plan)return;
+  var box=document.getElementById('food');
+  /* al recargar estando en Comida, show() llama aquí antes de que la
+     base de porciones exista; buildPlanUI vuelve a pintar al arrancar */
+  if(!box||!state.plan||!FOOD_MEALS)return;
   if(fmMode==='scan'&&!fmKeepScan){stopScan();fmMode='menu';}
   if(!foodSlot){var h=new Date().getHours();foodSlot=h<11?'desayuno':h<16?'comida':h<19?'merienda':'cena';}
   var t=foodTargets(),day=dayIso(foodOff),tot=foodTotals(day);fmDay=day;
@@ -3175,7 +3186,7 @@ function renderFood(){
   };
   var leftK=t.kcal-tot.kcal,pctK=t.kcal?Math.min(100,tot.kcal/t.kcal*100):0;
   var circ=2*Math.PI*44;
-  var h='<p class="note">Elige una opción de cada comida y el día cuadra con tus '+t.kcal.toLocaleString('es-ES')+' kcal sin contar nada. Toca <b>Añadir</b> y queda apuntado en tu conteo; Albert lo ve en tu check-in.</p>';
+  var h='<p class="note">Despliega <b>Opciones en porciones</b>, elige una de cada comida y el día cuadra con tus '+t.kcal.toLocaleString('es-ES')+' kcal sin contar nada. Toca <b>Añadir</b> y queda apuntado en tu conteo; Albert lo ve en tu check-in. Si comes otra cosa, despliega <b>Apuntar a mano</b>.</p>';
   h+='<div class="foodcard"><div class="foodhead"><b>Conteo · '+dayLab+'</b>'+
     '<button type="button" class="calnav" id="foodprev" aria-label="Día anterior">‹</button>'+
     '<button type="button" class="calnav" id="foodnext" aria-label="Día siguiente"'+(foodOff===0?' disabled':'')+'>›</button></div>'+
@@ -3238,7 +3249,9 @@ function renderFood(){
   h+='<div class="fslots" role="group" aria-label="Comida del día">'+FOOD_SLOTS.map(function(x){
     return '<button type="button" class="fslot" data-slot="'+x[0]+'" aria-pressed="'+(foodSlot===x[0])+'">'+x[1]+'</button>';
   }).join('')+'</div>';
-  h+='<div class="meals">'+FOOD_MEALS[foodSlot].map(function(m,i){var sm=scaledMeal(m);
+  h+='<details class="fhab" id="fport"'+(foodPortOpen?' open':'')+'><summary><b>Opciones en porciones</b>'+
+    '<span class="fhabcnt">'+FOOD_MEALS[foodSlot].length+'</span>'+CHEV+'</summary>'+
+    '<div class="fhabbody fportbody"><div class="meals">'+FOOD_MEALS[foodSlot].map(function(m,i){var sm=scaledMeal(m);
     return '<div class="meal"><div class="mmain"><div class="mname">'+esc(sm.name)+'</div><div class="mport">'+esc(sm.port)+'</div>'+
       '<div class="mmac"><span class="mkchip k">'+sm.kcal.toLocaleString('es-ES')+' kcal</span>'+
       '<span class="mkchip" style="--mc2:var(--mp)"><i></i>P '+sm.p+' g</span>'+
@@ -3246,12 +3259,15 @@ function renderFood(){
       '<span class="mkchip" style="--mc2:var(--mf)"><i></i>G '+sm.f+' g</span></div></div>'+
       '<button type="button" class="madd" data-add="'+i+'" aria-label="Añadir '+esc(sm.name)+' al conteo">+ Añadir</button></div>';
   }).join('')+'</div>';
-  h+='<p class="note">Pesos: carne y pescado en crudo, arroz y pasta en cocido, patata y boniato en crudo, avena en seco. Valores aproximados; verdura y ensalada libres.</p>';
+  h+='<p class="note">Pesos: carne y pescado en crudo, arroz y pasta en cocido, patata y boniato en crudo, avena en seco. Valores aproximados; verdura y ensalada libres.</p></div></details>';
   if(mealBuild){
     h+=mealBuildHtml();
-  }else if(foodManual){
-    h+='<div class="foodcard fmanual"><b>Apuntar a mano en '+slotLabel(foodSlot).toLowerCase()+'</b>'+
-      '<div id="fm-top"></div>';
+  }else{
+    /* apuntar a mano también va en desplegable cerrado; foodManual es
+       su estado abierto, así que escanear, buscar o tocar un habitual
+       lo abre y al apuntar se cierra solo */
+    h+='<details class="fhab" id="fman"'+(foodManual?' open':'')+'><summary><b>Apuntar a mano en '+slotLabel(foodSlot).toLowerCase()+'</b>'+CHEV+'</summary>'+
+      '<div class="fhabbody fmanual"><div id="fm-top"></div>';
     if(fmMode==='menu'){
       var mv=fmManualVals,per=fmManualMode==='per100';
       h+='<div class="fdiv">o apúntalo a mano</div>'+
@@ -3271,10 +3287,8 @@ function renderFood(){
       '<span class="note">Se guarda en <b>Comidas habituales</b> para repetirlo con un toque.</span></div>'+
       '<div class="ctarow"><button type="button" class="reset" id="fm-save">Apuntar en '+slotLabel(foodSlot).toLowerCase()+'</button><button type="button" class="reset ghost" id="fm-cancel">Cancelar</button></div>';
     }
-    h+='</div>';
-  }else{
-    h+='<div class="fbtnrow"><button type="button" class="reset ghost" id="fm-open">+ Apuntar otra cosa a mano</button>'+
-      '<button type="button" class="reset" data-mc-open>+ Crear comida</button></div>';
+    h+='</div></details>';
+    h+='<div class="fbtnrow"><button type="button" class="reset" data-mc-open>+ Crear comida</button></div>';
   }
   h+='<details class="feq"><summary>Equivalencias: cambiar sin recalcular</summary><dl>'+
     FOOD_EQ.map(function(x){return '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>';}).join('')+'</dl></details>';
@@ -3305,6 +3319,15 @@ function renderFood(){
   if(foodEdit&&foodEdit.day===day)bindFoodEdit(box);
   var fhab=box.querySelector('#fhab');
   if(fhab)fhab.ontoggle=function(){foodHabOpen=fhab.open;};
+  var fport=box.querySelector('#fport');
+  if(fport)fport.ontoggle=function(){foodPortOpen=fport.open;};
+  var fman=box.querySelector('#fman');
+  if(fman)fman.ontoggle=function(){
+    foodManual=fman.open;
+    /* cerrar el desplegable con la cámara abierta la para y vuelve
+       al menú, para no reabrirlo con la imagen congelada */
+    if(!fman.open&&fmMode==='scan'){stopScan();fmMode='menu';renderFood();}
+  };
   box.querySelectorAll('[data-habadd]').forEach(function(b){b.onclick=function(){
     var f=habituales()[+b.dataset.habadd];if(!f)return;
     if(f.created){
@@ -3326,8 +3349,8 @@ function renderFood(){
     var f=habituales()[+b.dataset.habpick];if(!f)return;
     if(f.created){openMealBuild(f);return;}
     foodManual=true;foodErr='';pickFood(f);
-    var top=document.getElementById('fm-top');
-    if(top&&top.scrollIntoView)top.scrollIntoView({behavior:'smooth',block:'start'});
+    var fmanEl=document.getElementById('fman');
+    if(fmanEl&&fmanEl.scrollIntoView)fmanEl.scrollIntoView({behavior:'smooth',block:'start'});
   };});
   box.querySelectorAll('[data-habdel]').forEach(function(b){b.onclick=function(){
     var list=habituales().slice(),f=list[+b.dataset.habdel];if(!f)return;
@@ -3336,11 +3359,12 @@ function renderFood(){
     list.splice(+b.dataset.habdel,1);state.foods=list;save();habDelArm='';
     foodMsg='Quitado de habituales: '+f.name+'.';foodHabOpen=true;renderFood();
   };});
-  var open=box.querySelector('#fm-open');if(open)open.onclick=function(){foodManual=true;fmMode='menu';fmMsg2='';foodErr='';renderFood();};
   box.querySelectorAll('[data-mc-open]').forEach(function(b){b.onclick=function(){openMealBuild(null);};});
   if(mealBuild)bindMealBuild(box,day);
   var cancel=box.querySelector('#fm-cancel');if(cancel)cancel.onclick=function(){stopScan();foodManual=false;fmMode='menu';fmPick=null;renderFood();};
-  if(foodManual)renderFmTop();
+  /* el contenido del desplegable se monta aunque esté cerrado, para
+     que al abrirlo ya estén el escáner, el buscador y el formulario */
+  if(!mealBuild)renderFmTop();
   var fmCalc=function(){
     var el=box.querySelector('#fm-calc');if(!el)return;
     var g=num(box.querySelector('#fm-grams2').value);
