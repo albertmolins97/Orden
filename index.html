@@ -1137,6 +1137,33 @@ header p{font-size:.85rem}
 .fedit .onberr{margin:0;min-height:0}
 @media (max-width:400px){.fedit .fgrid{gap:6px}.fedit{padding:11px}}
 
+/* crear comida: juntar ingredientes (leche + proteína + ColaCao) y
+   apuntarla después de un toque como una sola comida */
+.fbtnrow{display:grid;grid-template-columns:1.15fr 1fr;gap:8px}
+.fbtnrow .reset{min-height:52px;padding:10px 8px;text-align:center}
+.fbadge.mc{background:var(--amber)}
+.fhabbody .reset{align-self:flex-start;margin-top:10px}
+.mcings{display:flex;flex-direction:column}
+.mcing{display:flex;flex-direction:column;gap:3px;padding:9px 0;border-top:1px solid var(--line)}
+.mcingtop{display:flex;align-items:center;gap:8px}
+.mcingtop .mcname{flex:1;min-width:0;width:auto;font-weight:600}
+.mcgrams{display:flex;align-items:center;gap:4px;flex:0 0 auto}
+.mcgrams input{width:72px;text-align:center;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.mcgrams span{font-family:var(--f-mono);font-size:.75rem;color:var(--muted)}
+.mckcal{flex:0 0 auto;min-width:60px;text-align:right;font-family:var(--f-mono);font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.mckcal b{color:var(--mkcal);font-size:.92rem}
+.mcing .fdet{font-size:.76rem;color:var(--muted)}
+.mcaddlist{display:flex;flex-direction:column}
+.mcaddlist .fhabrow:first-child{border-top:0}
+.mcmanual{background:var(--surface2);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.mcmanual .fgrid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mcmanual .fgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mcmanual .reset{align-self:flex-start}
+.mcactions{margin-top:2px}
+.mcactions .reset{flex:1}
+.mcactions #mc-save-add{flex:1 1 100%}
+@media (max-width:400px){.mcgrams input{width:62px}.mckcal{min-width:50px;font-size:.74rem}.mcingtop{gap:6px}}
+
 /* secciones desplegables: Volumen, Cómo progresar, Han subido de peso, Récords, Sesiones y Por ejercicio */
 .fold>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 .fold>summary::-webkit-details-marker{display:none}
@@ -1298,7 +1325,7 @@ header p{font-size:.85rem}
         <li><b>Al acabar, puntúa el esfuerzo y pulsa Terminar sesión.</b> Se guarda en tu bitácora con fecha, pesos y duración.</li>
         <li><b>Comparte tu entreno.</b> Con <b>Crear historia</b> generas una imagen lista para tus historias de Instagram.</li>
         <li><b>Cada mañana, apunta tu peso y tus hábitos.</b> En la tarjeta <b>Hoy</b>, arriba de la rutina. Cuenta la media semanal, no el peso de un día.</li>
-        <li><b>Come sin pensar.</b> En la pestaña <b>Comida</b> tienes opciones cerradas para desayuno, comida, merienda y cena, con los gramos ya calculados. Toca <b>Añadir</b> y se apunta en tu conteo del día; si comes otra cosa, apúntala a mano: escanea su código de barras o su QR con la cámara, búscala por nombre o copia los valores por 100 g de la etiqueta y pon los gramos que comes, que el total se calcula solo. Todo queda guardado en <b>Comidas habituales</b> para repetirlo con un toque. Y si ya apuntada comes más o menos, toca esa comida en el conteo y modifica sus cantidades: gramos, raciones o el total a mano.</li>
+        <li><b>Come sin pensar.</b> En la pestaña <b>Comida</b> tienes opciones cerradas para desayuno, comida, merienda y cena, con los gramos ya calculados. Toca <b>Añadir</b> y se apunta en tu conteo del día; si comes otra cosa, apúntala a mano: escanea su código de barras o su QR con la cámara, búscala por nombre o copia los valores por 100 g de la etiqueta y pon los gramos que comes, que el total se calcula solo. Todo queda guardado en <b>Comidas habituales</b> para repetirlo con un toque. Y si siempre juntas los mismos ingredientes —un batido de leche, proteína y ColaCao—, toca <b>Crear comida</b>, júntalos una vez con sus gramos y después lo apuntas como una sola comida, sin entrar cada ingrediente por separado. Si ya apuntada comes más o menos, toca esa comida en el conteo y modifica sus cantidades: gramos, raciones o el total a mano.</li>
         <li><b>Cada 15 días, haz tu check-in.</b> En la pestaña <b>Check-in</b> apuntas cómo te encuentras, haces tus fotos de progreso y le envías el código a Albert. La app te avisa cuando toca.</li>
         <li><b>Revisa cómo vas.</b> En <b>Bitácora</b> tienes calendario, récords, fatiga y el análisis de "¿Cómo voy?".</li>
       </ol>
@@ -2895,11 +2922,11 @@ var FOOD_EQ=[
   ['Hidratos','300 g arroz cocido = 260 g pasta cocida = 500 g patata = 450 g boniato = 155 g pan integral.'],
   ['Grasas','10 g aceite de oliva = 15 g nueces o almendras = 50 g aguacate.']
 ];
-var foodOff=0,foodSlot=null,foodManual=false,foodMsg='',foodErr='',foodHabOpen=false,habDelArm='',foodEdit=null;
+var foodOff=0,foodSlot=null,foodManual=false,foodMsg='',foodErr='',foodHabOpen=false,habDelArm='',foodEdit=null,mealBuild=null;
 var fmManualMode='per100',fmManualVals={name:'',grams:'100',kcal:'',p:'',c:'',f:''};
 function foodTargets(){var n=(state.plan&&state.plan.nut)||{};return{kcal:+n.kcal||2800,p:+n.p||145,c:+n.c||0,f:+n.f||0};}
 function foodScale(){var t=foodTargets();return Math.max(.6,Math.min(1.4,t.kcal/2800));}
-function scalePort(port,f){if(Math.abs(f-1)<.01)return port;return port.replace(/(\d+)\s(g|ml)\b/g,function(m,n,u){return Math.max(5,Math.round(n*f/5)*5)+' '+u;});}
+function scalePort(port,f){if(Math.abs(f-1)<.01)return port;return port.replace(/(\d+(?:[.,]\d+)?)\s(g|ml)\b/g,function(m,n,u){return Math.max(5,Math.round(parseFloat(n.replace(',','.'))*f/5)*5)+' '+u;});}
 function scaledMeal(m){var f=foodScale();return{name:m.name,port:scalePort(m.port,f),kcal:Math.round(m.kcal*f/5)*5,p:Math.round(m.p*f),c:Math.round(m.c*f),f:Math.round(m.f*f)};}
 function foodEntries(day){return (state.food&&state.food[day])||[];}
 function foodTotals(day){return foodEntries(day).reduce(function(t,e){t.kcal+=e.kcal;t.p+=e.p;t.c+=e.c;t.f+=e.f;return t;},{kcal:0,p:0,c:0,f:0});}
@@ -2931,7 +2958,7 @@ function openFoodEdit(day,e){
   var d={day:day,id:e.id,name:e.name,slot:e.slot,err:'',
     kcal:String(e.kcal),p:String(e.p),c:String(e.c),f:String(e.f),
     before:{kcal:e.kcal,p:e.p,c:e.c,f:e.f},
-    grams:'',factor:'1',per100:null,portionName:e.portionName||null,
+    grams:'',factor:'1',per100:null,created:!!e.created,portionName:e.portionName||null,
     portionGrams:+e.portionGrams>0?+e.portionGrams:null,
     basePort:'',base:null,kind:'total'};
   if(grams>0){
@@ -2965,7 +2992,7 @@ function fePort(){
   }
   if(d.kind==='meal'){
     var f=num(d.factor);if(!(f>0))f=1;
-    return (Math.abs(f-1)>.001?fmt1(Math.round(f*100)/100)+' × la opción · ':'')+scalePort(d.basePort,f);
+    return (Math.abs(f-1)>.001?fmt1(Math.round(f*100)/100)+' × '+(d.created?'tu comida':'la opción')+' · ':'')+scalePort(d.basePort,f);
   }
   return '';
 }
@@ -2991,7 +3018,7 @@ function fePreview(){
   var el=box.querySelector('#fe-calc');if(!el)return;
   var d=foodEdit,t=feTotals(),diff=t.kcal-d.before.kcal;
   var head=d.kind==='meal'
-    ?fmt1(Math.round((num(d.factor)>0?num(d.factor):1)*100)/100)+' × la opción'
+    ?fmt1(Math.round((num(d.factor)>0?num(d.factor):1)*100)/100)+' × '+(d.created?'tu comida':'la opción')
     :fePort();
   el.innerHTML=(head?esc(head)+' = ':'')+'<b>'+t.kcal.toLocaleString('es-ES')+' kcal</b> · P '+t.p+
     ' g · C '+t.c+' g · G '+t.f+' g'+
@@ -3017,9 +3044,9 @@ function foodEditHtml(){
       '<div class="fchips" role="group" aria-label="Gramos rápidos">'+[50,100,150,200,300,400].map(function(g){
         return '<button type="button" class="fchipg" data-fegrams="'+g+'" aria-pressed="'+(num(d.grams)===g)+'">'+g+' g</button>';}).join('')+'</div>';
   }else if(d.kind==='meal'){
-    h+='<p class="note">Es una opción en porciones: sube o baja las raciones y los gramos de cada ingrediente se recalculan solos.</p>'+
+    h+='<p class="note">'+(d.created?'Es tu comida creada: sube o baja las raciones y los gramos de cada ingrediente se recalculan solos.':'Es una opción en porciones: sube o baja las raciones y los gramos de cada ingrediente se recalculan solos.')+'</p>'+
       '<div class="fstepper"><button type="button" data-fefactorstep="-0.25" aria-label="Un cuarto de ración menos">−</button>'+
-      '<label>Raciones de la opción<input id="fe-factor" aria-label="Raciones de la opción" inputmode="decimal" value="'+esc(d.factor)+'"></label>'+
+      '<label>Raciones de '+(d.created?'tu comida':'la opción')+'<input id="fe-factor" aria-label="Raciones de '+(d.created?'tu comida':'la opción')+'" inputmode="decimal" value="'+esc(d.factor)+'"></label>'+
       '<button type="button" data-fefactorstep="0.25" aria-label="Un cuarto de ración más">+</button></div>'+
       '<div class="fchips" role="group" aria-label="Raciones rápidas">'+[[.5,'½'],[.75,'¾'],[1,'1'],[1.25,'1¼'],[1.5,'1½'],[2,'2']].map(function(x){
         return '<button type="button" class="fchipg" data-fefactor="'+x[0]+'" aria-pressed="'+(num(d.factor)===x[0])+'">'+x[1]+' ×</button>';}).join('')+'</div>'+
@@ -3069,12 +3096,14 @@ function bindFoodEdit(box){
    la nueva cantidad (sin tocar su orden ni sus usos) */
 function updateHabitual(e,grams){
   var list=habituales().slice(),idx=-1;
+  /* una comida creada no se toca desde el editor de gramos: su receta
+     se edita tocando su nombre en Comidas habituales */
   for(var i=0;i<list.length;i++){var x=list[i];
     if((e.barcode&&x.barcode===e.barcode)||
        (e.habName&&x.name.toLowerCase()===String(e.habName).toLowerCase()&&(x.brand||'')===(e.brand||''))||
        x.name.toLowerCase()===String(e.name).toLowerCase()||
        String(e.name).toLowerCase().indexOf(x.name.toLowerCase()+' · ')===0){idx=i;break;}}
-  if(idx<0)return;
+  if(idx<0||list[idx].created)return;
   var x=Object.assign({},list[idx]);
   x.kcal100=e.kcal100;x.p100=e.p100;x.c100=e.c100;x.f100=e.f100;x.lastGrams=grams;
   list[idx]=x;state.foods=list;
@@ -3176,10 +3205,22 @@ function renderFood(){
     '<span class="fhabcnt">'+habs.length+'</span>'+
     '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>'+
     '<div class="fhabbody">';
-  if(!habs.length)h+='<p class="note">Todavía no tienes ninguna. Todo lo que escanees, busques o apuntes a mano por 100 g se guarda aquí para repetirlo con un toque.</p>';
+  if(!habs.length)h+='<p class="note">Todavía no tienes ninguna. Todo lo que escanees, busques o apuntes a mano por 100 g se guarda aquí para repetirlo con un toque. Y con <b>Crear comida</b> juntas ingredientes —leche, proteína y ColaCao— y los apuntas como una sola comida.</p>';
   else{
-    h+='<p class="note">Un toque en <b>+ Añadir</b> lo apunta en '+slotLabel(foodSlot).toLowerCase()+' con tus gramos de siempre. Toca el nombre para cambiar los gramos.</p>';
+    h+='<p class="note">Un toque en <b>+ Añadir</b> lo apunta en '+slotLabel(foodSlot).toLowerCase()+' con tus gramos de siempre. Toca el nombre para cambiar los gramos; en tus comidas creadas, para editar los ingredientes.</p>';
     h+=habs.map(function(f,i){
+      if(f.created){
+        var ct=createdTotals(f);
+        var ckey='n:'+(f.name+'|').toLowerCase();
+        return '<div class="fhabrow"><span class="favatar" aria-hidden="true">'+esc((f.name||'?').trim().charAt(0))+'</span>'+
+          '<button type="button" class="fhabmain" data-habpick="'+i+'" aria-label="Editar tu comida '+esc(f.name)+'">'+
+          '<span class="fbadge mc">TU COMIDA</span>'+
+          '<span class="fhabname">'+esc(f.name)+'</span>'+
+          '<span class="fhabdet">'+esc(mcBreakdown(f.ingredients||[]))+'</span>'+
+          '<span class="fhabdet">Total: <b>'+ct.kcal.toLocaleString('es-ES')+' kcal</b> · P '+ct.p+' g · C '+ct.c+' g · G '+ct.f+' g</span></button>'+
+          '<button type="button" class="fhabadd" data-habadd="'+i+'" aria-label="Añadir '+esc(f.name)+' a '+slotLabel(foodSlot).toLowerCase()+'">+ Añadir</button>'+
+          '<button type="button" class="fhabdel'+(habDelArm===ckey?' armed':'')+'" data-habdel="'+i+'" aria-label="Quitar '+esc(f.name)+' de habituales">'+(habDelArm===ckey?'Quitar':'✕')+'</button></div>';
+      }
       var g=f.lastGrams||f.portionGrams||100;
       var totG=Math.round(f.kcal100*g/100);
       var key=f.barcode?('b:'+f.barcode):('n:'+(f.name+'|'+(f.brand||'')).toLowerCase());
@@ -3192,6 +3233,7 @@ function renderFood(){
         '<button type="button" class="fhabdel'+(habDelArm===key?' armed':'')+'" data-habdel="'+i+'" aria-label="Quitar '+esc(f.name)+' de habituales">'+(habDelArm===key?'Quitar':'✕')+'</button></div>';
     }).join('');
   }
+  if(!mealBuild)h+='<button type="button" class="reset ghost" data-mc-open>+ Crear comida con ingredientes</button>';
   h+='</div></details>';
   h+='<div class="fslots" role="group" aria-label="Comida del día">'+FOOD_SLOTS.map(function(x){
     return '<button type="button" class="fslot" data-slot="'+x[0]+'" aria-pressed="'+(foodSlot===x[0])+'">'+x[1]+'</button>';
@@ -3205,7 +3247,9 @@ function renderFood(){
       '<button type="button" class="madd" data-add="'+i+'" aria-label="Añadir '+esc(sm.name)+' al conteo">+ Añadir</button></div>';
   }).join('')+'</div>';
   h+='<p class="note">Pesos: carne y pescado en crudo, arroz y pasta en cocido, patata y boniato en crudo, avena en seco. Valores aproximados; verdura y ensalada libres.</p>';
-  if(foodManual){
+  if(mealBuild){
+    h+=mealBuildHtml();
+  }else if(foodManual){
     h+='<div class="foodcard fmanual"><b>Apuntar a mano en '+slotLabel(foodSlot).toLowerCase()+'</b>'+
       '<div id="fm-top"></div>';
     if(fmMode==='menu'){
@@ -3229,7 +3273,8 @@ function renderFood(){
     }
     h+='</div>';
   }else{
-    h+='<button type="button" class="reset ghost" id="fm-open">+ Apuntar otra cosa a mano</button>';
+    h+='<div class="fbtnrow"><button type="button" class="reset ghost" id="fm-open">+ Apuntar otra cosa a mano</button>'+
+      '<button type="button" class="reset" data-mc-open>+ Crear comida</button></div>';
   }
   h+='<details class="feq"><summary>Equivalencias: cambiar sin recalcular</summary><dl>'+
     FOOD_EQ.map(function(x){return '<div><dt>'+x[0]+'</dt><dd>'+x[1]+'</dd></div>';}).join('')+'</dl></details>';
@@ -3262,6 +3307,11 @@ function renderFood(){
   if(fhab)fhab.ontoggle=function(){foodHabOpen=fhab.open;};
   box.querySelectorAll('[data-habadd]').forEach(function(b){b.onclick=function(){
     var f=habituales()[+b.dataset.habadd];if(!f)return;
+    if(f.created){
+      addCreatedMeal(f,day);
+      foodMsg='Apuntado en '+slotLabel(foodSlot).toLowerCase()+': '+f.name+' ('+createdTotals(f).kcal.toLocaleString('es-ES')+' kcal).';
+      foodErr='';habDelArm='';renderFood();return;
+    }
     var g=Math.round((f.lastGrams||f.portionGrams||100)*10)/10,k=g/100;
     var name=f.name+((f.brand&&f.name.toLowerCase().indexOf(f.brand.toLowerCase())<0)?' · '+f.brand:'');
     saveHabitual(f,g);
@@ -3274,6 +3324,7 @@ function renderFood(){
   };});
   box.querySelectorAll('[data-habpick]').forEach(function(b){b.onclick=function(){
     var f=habituales()[+b.dataset.habpick];if(!f)return;
+    if(f.created){openMealBuild(f);return;}
     foodManual=true;foodErr='';pickFood(f);
     var top=document.getElementById('fm-top');
     if(top&&top.scrollIntoView)top.scrollIntoView({behavior:'smooth',block:'start'});
@@ -3286,6 +3337,8 @@ function renderFood(){
     foodMsg='Quitado de habituales: '+f.name+'.';foodHabOpen=true;renderFood();
   };});
   var open=box.querySelector('#fm-open');if(open)open.onclick=function(){foodManual=true;fmMode='menu';fmMsg2='';foodErr='';renderFood();};
+  box.querySelectorAll('[data-mc-open]').forEach(function(b){b.onclick=function(){openMealBuild(null);};});
+  if(mealBuild)bindMealBuild(box,day);
   var cancel=box.querySelector('#fm-cancel');if(cancel)cancel.onclick=function(){stopScan();foodManual=false;fmMode='menu';fmPick=null;renderFood();};
   if(foodManual)renderFmTop();
   var fmCalc=function(){
@@ -3351,6 +3404,271 @@ function renderFood(){
     foodErr='';renderFood();
   };
 }
+/* ---------- crear comida: juntar ingredientes en una sola ----------
+   Una comida creada (el batido: leche + proteína + ColaCao) vive en
+   Comidas habituales como un habitual más, con sus ingredientes y su
+   total ya sumado. Apuntarla es un toque; en el conteo se comporta
+   como una opción en porciones, así que media o doble ración recalcula
+   los gramos de cada ingrediente. Tocar su nombre en habituales
+   reabre este editor; lo ya apuntado no cambia. */
+function mcTotals(list){
+  return (list||[]).reduce(function(t,i){
+    var g=num(i.grams)||0,k=g/100;
+    t.grams+=g;t.kcal+=(+i.kcal100||0)*k;t.p+=(+i.p100||0)*k;
+    t.c+=(+i.c100||0)*k;t.f+=(+i.f100||0)*k;return t;
+  },{kcal:0,p:0,c:0,f:0,grams:0});
+}
+function mcBreakdown(list){
+  return (list||[]).map(function(i){
+    return fmt1(num(i.grams)||0)+' g '+String(i.name||'').trim();
+  }).join(' · ');
+}
+function createdTotals(f){
+  if(f.kcal!=null)return{kcal:Math.round(f.kcal),p:Math.round(f.p||0),
+    c:Math.round(f.c||0),f:Math.round(f.f||0),grams:f.totalGrams||mcTotals(f.ingredients).grams};
+  var t=mcTotals(f.ingredients);
+  return{kcal:Math.round(t.kcal),p:Math.round(t.p),c:Math.round(t.c),f:Math.round(t.f),grams:t.grams};
+}
+function addCreatedMeal(f,day){
+  var t=createdTotals(f),port=mcBreakdown(f.ingredients||[]);
+  saveHabitual(f,t.grams);
+  addFood(day,{slot:foodSlot,name:f.name,port:port,kcal:t.kcal,p:t.p,c:t.c,f:t.f,
+    basePort:port,baseKcal:t.kcal,baseP:t.p,baseC:t.c,baseF:t.f,factor:1,
+    created:true,habName:f.name,
+    ingredients:JSON.parse(JSON.stringify(f.ingredients||[]))});
+}
+function openMealBuild(f){
+  stopScan();foodManual=false;fmMode='menu';fmPick=null;foodErr='';foodMsg='';
+  mealBuild={name:f?f.name:'',editName:f?f.name:null,err:'',msg:'',filter:'',
+    ingredients:f?(f.ingredients||[]).map(function(i){
+      return{name:i.name,brand:i.brand||'',barcode:i.barcode||null,
+        grams:String(i.grams).replace('.',','),
+        kcal100:i.kcal100,p100:i.p100,c100:i.c100,f100:i.f100};
+    }):[],
+    manual:{name:'',grams:'',kcal:'',p:'',c:'',f:''}};
+  renderFood();
+  var card=document.getElementById('mc-card');
+  if(card&&card.scrollIntoView)card.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderFoodKeep(){
+  var y=window.scrollY||0;renderFood();window.scrollTo(0,y);
+}
+function mcAddListHtml(){
+  var b=mealBuild,q=(b.filter||'').trim().toLowerCase();
+  var pool=habituales().map(function(f,i){return{f:f,i:i};})
+    .filter(function(x){return !x.f.created;})
+    .filter(function(x){return !q||x.f.name.toLowerCase().indexOf(q)>=0||
+      (x.f.brand||'').toLowerCase().indexOf(q)>=0;});
+  if(!pool.length)return '<p class="note">'+(q?'Ningún habitual coincide con «'+esc(b.filter.trim())+'».':'Todavía no tienes habituales: añade el primer ingrediente a mano, abajo, y quedará guardado para la próxima vez.')+'</p>';
+  var shown=pool.slice(0,10);
+  var h=shown.map(function(x){
+    var f=x.f,g=f.lastGrams||f.portionGrams||100;
+    var ya=b.ingredients.some(function(i){
+      return (i.barcode&&f.barcode&&i.barcode===f.barcode)||
+        (i.name.toLowerCase()===f.name.toLowerCase()&&(i.brand||'')===(f.brand||''));});
+    return '<div class="fhabrow"><span class="favatar" aria-hidden="true">'+esc((f.name||'?').trim().charAt(0))+'</span>'+
+      '<span class="fhabmain"><span class="fhabname">'+esc(f.name)+'</span>'+
+      '<span class="fhabdet">'+(f.brand?esc(f.brand)+' · ':'')+Math.round(f.kcal100)+' kcal/100 g · tu ración '+fmt1(g)+' g</span></span>'+
+      '<button type="button" class="fhabadd" data-mc-add="'+x.i+'" aria-label="'+(ya?'Añadir más ':'Añadir ')+esc(f.name)+' como ingrediente">'+(ya?'Añadido ✓':'＋ Añadir')+'</button></div>';
+  }).join('');
+  if(pool.length>shown.length)h+='<p class="note">Y '+(pool.length-shown.length)+' habituales más: escribe arriba para buscar el tuyo.</p>';
+  return h;
+}
+function mealBuildHtml(){
+  var b=mealBuild;
+  var h='<div class="foodcard fmanual" id="mc-card"><b>'+(b.editName?'Editar tu comida':'Crear comida')+'</b>'+
+    '<p class="note">Junta los ingredientes una vez —leche, proteína y ColaCao para tu batido— y después la apuntas de un toque como una sola comida, sin entrar cada ingrediente por separado.</p>'+
+    '<label>Nombre de la comida<input id="mc-name" aria-label="Nombre de la comida" placeholder="Batido proteína" value="'+esc(b.name)+'"></label>'+
+    '<span class="eyebrow">Ingredientes</span>';
+  if(!b.ingredients.length){
+    h+='<p class="note">Todavía sin ingredientes. Añádelos de tus habituales o a mano, abajo.</p>';
+  }else{
+    h+='<div class="mcings">'+b.ingredients.map(function(i,idx){
+      var g=num(i.grams)||0,kcal=Math.round((+i.kcal100||0)*g/100);
+      return '<div class="mcing"><div class="mcingtop">'+
+        '<input class="mcname" data-mc-iname="'+idx+'" aria-label="Nombre del ingrediente" value="'+esc(i.name)+'">'+
+        '<span class="mcgrams"><input data-mc-grams="'+idx+'" aria-label="Gramos de '+esc(i.name)+'" inputmode="decimal" value="'+esc(i.grams)+'"><span>g</span></span>'+
+        '<span class="mckcal" data-mc-kcal="'+idx+'"><b>'+kcal.toLocaleString('es-ES')+'</b> kcal</span>'+
+        '<button type="button" class="fdel" data-mc-del="'+idx+'" aria-label="Quitar '+esc(i.name)+' de la comida">✕</button></div>'+
+        '<span class="fdet">'+Math.round(i.kcal100)+' kcal · P '+fmt1(i.p100)+' · C '+fmt1(i.c100)+' · G '+fmt1(i.f100)+' por 100 g'+(i.brand?' · '+esc(i.brand):'')+'</span></div>';
+    }).join('')+'</div>';
+  }
+  if(b.msg)h+='<p class="addmsg" aria-live="polite">✓ '+esc(b.msg)+'</p>';
+  h+='<div class="fcalc"><span class="fcalch">Total de la comida</span><p class="fcalct" id="mc-total"></p>'+
+    '<span class="note" id="mc-break"></span></div>';
+  h+='<span class="eyebrow">Añadir de tus habituales</span>'+
+    '<label>Buscar en tus habituales<input id="mc-filter" aria-label="Buscar en tus habituales" placeholder="Leche, proteína, ColaCao…" value="'+esc(b.filter)+'"></label>'+
+    '<div class="mcaddlist" id="mc-addlist">'+mcAddListHtml()+'</div>';
+  var m=b.manual;
+  h+='<div class="mcmanual"><b>Ingrediente a mano</b>'+
+    '<p class="note">Si no está en tus habituales, copia los valores por 100 g de la etiqueta. Quedará guardado en habituales para la próxima vez.</p>'+
+    '<label>Qué es<input id="mcm-name" aria-label="Qué es el ingrediente" placeholder="ColaCao, leche, proteína…" value="'+esc(m.name)+'"></label>'+
+    '<div class="fgrid2"><label>Gramos que lleva<input id="mcm-grams" aria-label="Gramos que lleva" inputmode="decimal" value="'+esc(m.grams)+'"></label>'+
+    '<label>Kcal /100g<input id="mcm-kcal" aria-label="Kcal por 100 gramos" inputmode="decimal" value="'+esc(m.kcal)+'"></label></div>'+
+    '<div class="fgrid3"><label>Proteína g<input id="mcm-p" aria-label="Proteína por 100 gramos" inputmode="decimal" value="'+esc(m.p)+'"></label>'+
+    '<label>Hidratos g<input id="mcm-c" aria-label="Hidratos por 100 gramos" inputmode="decimal" value="'+esc(m.c)+'"></label>'+
+    '<label>Grasas g<input id="mcm-f" aria-label="Grasas por 100 gramos" inputmode="decimal" value="'+esc(m.f)+'"></label></div>'+
+    '<button type="button" class="reset ghost" id="mcm-add">+ Añadir ingrediente</button></div>';
+  h+='<p class="onberr" id="mc-err" role="alert"'+(b.err?'':' hidden')+'>'+esc(b.err)+'</p>';
+  if(b.editName){
+    h+='<p class="note">Lo que ya tengas apuntado en tu conteo no cambia: la receta nueva vale para las próximas veces.</p>'+
+      '<div class="ctarow mcactions"><button type="button" class="reset" id="mc-save">Guardar cambios</button>'+
+      '<button type="button" class="reset ghost" id="mc-cancel">Cancelar</button></div>';
+  }else{
+    h+='<div class="ctarow mcactions"><button type="button" class="reset" id="mc-save-add">Guardar y apuntar en '+slotLabel(foodSlot).toLowerCase()+'</button>'+
+      '<button type="button" class="reset ghost" id="mc-save">Solo guardar</button>'+
+      '<button type="button" class="reset ghost" id="mc-cancel">Cancelar</button></div>';
+  }
+  h+='</div>';
+  return h;
+}
+function mcPreview(){
+  var b=mealBuild;if(!b)return;
+  var box=document.getElementById('mc-card');if(!box)return;
+  var t=mcTotals(b.ingredients);
+  b.ingredients.forEach(function(i,idx){
+    var el=box.querySelector('[data-mc-kcal="'+idx+'"]');
+    if(el)el.innerHTML='<b>'+Math.round((+i.kcal100||0)*(num(i.grams)||0)/100).toLocaleString('es-ES')+'</b> kcal';
+  });
+  var tot=box.querySelector('#mc-total'),br=box.querySelector('#mc-break');
+  if(tot){
+    tot.innerHTML=b.ingredients.length
+      ?'<b>'+Math.round(t.kcal).toLocaleString('es-ES')+' kcal</b> · P '+Math.round(t.p)+' g · C '+
+        Math.round(t.c)+' g · G '+Math.round(t.f)+' g · '+fmt1(Math.round(t.grams*10)/10)+' g en total'
+      :'Añade ingredientes y te sumo el total.';
+  }
+  if(br)br.textContent=b.ingredients.length?mcBreakdown(b.ingredients):'';
+  if(b.err){b.err='';var er=box.querySelector('#mc-err');
+    if(er){er.textContent='';er.hidden=true;}}
+}
+function mcFail(msg){
+  mealBuild.err=msg;
+  var er=document.getElementById('mc-err');
+  if(er){er.textContent=msg;er.hidden=false;
+    if(er.scrollIntoView)er.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  else renderFoodKeep();
+}
+function bindMcAdd(box){
+  box.querySelectorAll('[data-mc-add]').forEach(function(btn){btn.onclick=function(){
+    var f=habituales()[+btn.dataset.mcAdd];if(!f||f.created)return;
+    var g=Math.round((f.lastGrams||f.portionGrams||100)*10)/10;
+    var idx=-1;
+    mealBuild.ingredients.forEach(function(i,j){
+      if((i.barcode&&f.barcode&&i.barcode===f.barcode)||
+         (i.name.toLowerCase()===f.name.toLowerCase()&&(i.brand||'')===(f.brand||'')))idx=j;});
+    if(idx>=0){
+      var ng=Math.round(((num(mealBuild.ingredients[idx].grams)||0)+g)*10)/10;
+      mealBuild.ingredients[idx].grams=String(ng).replace('.',',');
+      mealBuild.msg=f.name+': ahora lleva '+fmt1(ng)+' g.';
+    }else{
+      mealBuild.ingredients.push({name:f.name,brand:f.brand||'',barcode:f.barcode||null,
+        grams:String(g).replace('.',','),kcal100:f.kcal100,p100:f.p100,c100:f.c100,f100:f.f100});
+      mealBuild.msg='Añadido: '+f.name+' ('+fmt1(g)+' g). Ajusta los gramos arriba si lleva otra cantidad.';
+    }
+    mealBuild.err='';renderFoodKeep();
+  };});
+}
+function bindMealBuild(box,day){
+  var b=mealBuild;if(!b)return;
+  var name=box.querySelector('#mc-name');
+  if(name)name.oninput=function(){b.name=name.value;mcPreview();};
+  box.querySelectorAll('[data-mc-iname]').forEach(function(el){
+    el.oninput=function(){b.ingredients[+el.dataset.mcIname].name=el.value;mcPreview();};});
+  box.querySelectorAll('[data-mc-grams]').forEach(function(el){
+    el.oninput=function(){b.ingredients[+el.dataset.mcGrams].grams=el.value;mcPreview();};});
+  box.querySelectorAll('[data-mc-del]').forEach(function(btn){btn.onclick=function(){
+    var gone=b.ingredients.splice(+btn.dataset.mcDel,1)[0];
+    b.msg=gone?'Quitado: '+gone.name+'.':'';b.err='';renderFoodKeep();
+  };});
+  var filter=box.querySelector('#mc-filter');
+  if(filter)filter.oninput=function(){
+    b.filter=filter.value;
+    var list=box.querySelector('#mc-addlist');
+    if(list){list.innerHTML=mcAddListHtml();bindMcAdd(box);}
+  };
+  bindMcAdd(box);
+  [['#mcm-name','name'],['#mcm-grams','grams'],['#mcm-kcal','kcal'],
+   ['#mcm-p','p'],['#mcm-c','c'],['#mcm-f','f']].forEach(function(pair){
+    var el=box.querySelector(pair[0]);
+    if(el)el.oninput=function(){b.manual[pair[1]]=el.value;};
+  });
+  var madd=box.querySelector('#mcm-add');
+  if(madd)madd.onclick=function(){
+    var m=b.manual,name2=m.name.trim(),g=num(m.grams);
+    var v=function(x){var n=num(x);return n===null?0:n;};
+    var kcal=v(m.kcal),pp=v(m.p),cc=v(m.c),ff=v(m.f);
+    if(!name2){mcFail('Ponle nombre al ingrediente (ColaCao, leche, proteína…).');return;}
+    if(!(g>0)){mcFail('Pon los gramos que lleva de '+name2+'.');return;}
+    if(!(kcal>0)){mcFail('Escribe las kcal por 100 g de '+name2+', las de la etiqueta.');return;}
+    if(pp<0||cc<0||ff<0){mcFail('Proteína, hidratos y grasas van en gramos por 100 g (puedes dejarlos en blanco).');return;}
+    var dup=b.ingredients.some(function(i){return i.name.toLowerCase()===name2.toLowerCase()&&!(i.brand||'');});
+    if(dup){mcFail(name2+' ya está en la comida: cambia sus gramos arriba.');return;}
+    saveHabitual({name:name2,brand:'',barcode:null,kcal100:kcal,p100:pp,c100:cc,f100:ff,
+      portionName:null,portionGrams:null},Math.round(g*10)/10);
+    b.ingredients.push({name:name2,brand:'',barcode:null,
+      grams:String(Math.round(g*10)/10).replace('.',','),kcal100:kcal,p100:pp,c100:cc,f100:ff});
+    b.manual={name:'',grams:'',kcal:'',p:'',c:'',f:''};
+    b.msg='Añadido: '+name2+' ('+fmt1(g)+' g). Queda en habituales para la próxima vez.';
+    b.err='';renderFoodKeep();
+  };
+  var cancel=box.querySelector('#mc-cancel');
+  if(cancel)cancel.onclick=function(){mealBuild=null;renderFoodKeep();};
+  var saveBtn=box.querySelector('#mc-save');
+  if(saveBtn)saveBtn.onclick=function(){saveMealBuild(false,day);};
+  var saveAdd=box.querySelector('#mc-save-add');
+  if(saveAdd)saveAdd.onclick=function(){saveMealBuild(true,day);};
+  mcPreview();
+}
+function saveMealBuild(apuntar,day){
+  var b=mealBuild;if(!b)return;
+  var name=b.name.trim();
+  if(!name){mcFail('Ponle un nombre a la comida, como «Batido proteína».');return;}
+  if(b.ingredients.length<2){
+    mcFail('Añade al menos dos ingredientes: con uno solo ya lo tienes en habituales.');return;}
+  for(var i=0;i<b.ingredients.length;i++){
+    var ing=b.ingredients[i];
+    if(!String(ing.name||'').trim()){mcFail('Un ingrediente se ha quedado sin nombre: pónselo o quítalo con la ✕.');return;}
+    if(!(num(ing.grams)>0)){mcFail('Pon los gramos que lleva de '+String(ing.name).trim()+'.');return;}
+  }
+  var clash=habituales().some(function(x){
+    return x.name.toLowerCase()===name.toLowerCase()&&
+      x.name.toLowerCase()!==String(b.editName||'').toLowerCase();});
+  if(clash){mcFail('Ya tienes «'+name+'» en habituales. Ponle otro nombre o edita la que ya tienes tocando su nombre allí.');return;}
+  var ings=b.ingredients.map(function(x){
+    return{name:String(x.name).trim(),brand:x.brand||'',barcode:x.barcode||null,
+      grams:Math.round(num(x.grams)*10)/10,
+      kcal100:Math.round((+x.kcal100||0)*10)/10,p100:Math.round((+x.p100||0)*10)/10,
+      c100:Math.round((+x.c100||0)*10)/10,f100:Math.round((+x.f100||0)*10)/10};
+  });
+  var t=mcTotals(ings),totalGrams=Math.round(t.grams*10)/10;
+  var per=function(v){return totalGrams>0?Math.round(v/totalGrams*1000)/10:0;};
+  var list=habituales().slice(),idx=-1;
+  if(b.editName)for(var j=0;j<list.length;j++)
+    if(list[j].created&&list[j].name.toLowerCase()===b.editName.toLowerCase())idx=j;
+  var food={name:name,brand:'',barcode:null,created:true,ingredients:ings,
+    kcal:Math.round(t.kcal),p:Math.round(t.p),c:Math.round(t.c),f:Math.round(t.f),
+    totalGrams:totalGrams,kcal100:per(t.kcal),p100:per(t.p),c100:per(t.c),f100:per(t.f),
+    portionName:null,portionGrams:null,saved:true,lastGrams:totalGrams,
+    uses:idx>=0?(list[idx].uses||0):0};
+  if(idx>=0)list[idx]=food;else list.unshift(food);
+  state.foods=list.slice(0,40);
+  var wasEdit=!!b.editName;
+  mealBuild=null;foodHabOpen=true;foodErr='';
+  if(apuntar){
+    addCreatedMeal(food,day);
+    foodMsg='Apuntado en '+slotLabel(foodSlot).toLowerCase()+': '+name+' ('+
+      food.kcal.toLocaleString('es-ES')+' kcal). Guardada en Comidas habituales para repetirla de un toque.';
+  }else{
+    save();
+    foodMsg=wasEdit
+      ?'Comida actualizada: '+name+' ('+food.kcal.toLocaleString('es-ES')+' kcal).'
+      :'Comida creada: '+name+' ('+food.kcal.toLocaleString('es-ES')+' kcal). La tienes en Comidas habituales para apuntarla de un toque.';
+  }
+  renderFood();
+  var target=apuntar?document.querySelector('#food .foodcard'):document.getElementById('fhab');
+  if(target&&target.scrollIntoView)target.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
 /* ---------- apuntar a mano: escáner y base de alimentos ----------
    Solo dentro de la entrada manual. Cámara con ZXing (Safari no trae
    lector de códigos), foto al código y código a mano de reserva.
@@ -3417,11 +3735,30 @@ function saveHabitual(f,grams){
     p100:f.p100,c100:f.c100,f100:f.f100,portionName:f.portionName||null,
     portionGrams:f.portionGrams||null,saved:true,lastGrams:grams,
     uses:(idx>=0?(list[idx].uses||0):0)+1};
+  /* una comida creada conserva su receta aunque se apunte a mano algo
+     con el mismo nombre o se repita desde el buscador */
+  var srcCreated=f.created?f:(idx>=0&&list[idx].created?list[idx]:null);
+  if(srcCreated){
+    entry.created=true;entry.ingredients=srcCreated.ingredients||[];
+    entry.kcal=srcCreated.kcal;entry.p=srcCreated.p;entry.c=srcCreated.c;
+    entry.f=srcCreated.f;entry.totalGrams=srcCreated.totalGrams;
+    entry.kcal100=srcCreated.kcal100;entry.p100=srcCreated.p100;
+    entry.c100=srcCreated.c100;entry.f100=srcCreated.f100;
+    entry.lastGrams=srcCreated.totalGrams||grams;
+  }
   if(idx>=0)list.splice(idx,1);
   list.unshift(entry);
   state.foods=list.slice(0,40);
 }
 function hitHtml(f,i){
+  if(f.created){
+    var ct=createdTotals(f);
+    return '<button type="button" class="fhit" data-hit="'+i+'"><span class="favatar" aria-hidden="true">'+esc((f.name||'?').trim().charAt(0))+'</span><span class="hmain">'+
+      '<span class="fbadge mc">TU COMIDA</span>'+
+      '<span class="hname">'+esc(f.name)+'</span>'+
+      '<span class="hdet">'+esc(mcBreakdown(f.ingredients||[]))+'</span></span>'+
+      '<span class="hkcal">'+ct.kcal.toLocaleString('es-ES')+' kcal<span> en total</span></span></button>';
+  }
   var det=(f.brand?esc(f.brand)+' · ':'')+'P '+fmt1(f.p100)+' · C '+fmt1(f.c100)+' · G '+fmt1(f.f100)+
     (f.portionGrams?' · 1 '+esc(f.portionName||'ración')+' = '+fmt1(f.portionGrams)+' g ('+Math.round(f.kcal100*f.portionGrams/100)+' kcal)':'')+
     (f.saved?' · guardado':'');
@@ -3442,7 +3779,14 @@ function resultsHtml(){
 }
 function bindHits(box){
   box.querySelectorAll('[data-hit]').forEach(function(b){b.onclick=function(){
-    var f=fmResults&&fmResults[+b.dataset.hit];if(f)pickFood(f);};});
+    var f=fmResults&&fmResults[+b.dataset.hit];if(!f)return;
+    if(f.created){
+      foodManual=false;fmMode='menu';fmPick=null;
+      addCreatedMeal(f,fmDay);
+      foodMsg='Apuntado en '+slotLabel(foodSlot).toLowerCase()+': '+f.name+' ('+createdTotals(f).kcal.toLocaleString('es-ES')+' kcal).';
+      foodErr='';renderFood();return;
+    }
+    pickFood(f);};});
 }
 function refreshResults(){
   var r=document.getElementById('fm-results');if(!r)return;
