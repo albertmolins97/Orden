@@ -1225,10 +1225,11 @@ header p{font-size:.85rem}
         <summary><h2>Cómo progresar</h2><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
         <div class="foldbody">
       <div class="rules">
-        <div class="rule"><h4>Doble progresión</h4><p>Trabaja dentro del rango de repeticiones. Cuando hagas todas las series en el tope del rango, marca <b>Tope del rango</b> y la próxima vez el ejercicio te avisará de que toca subir peso.</p></div>
+        <div class="rule"><h4>Doble progresión</h4><p>Trabaja dentro del rango de repeticiones. Cuando hagas todas las series en el tope del rango, marca <b>Tope del rango</b> y la próxima vez el ejercicio te avisará de que toca subir peso, salvo que vengas de un parón, estés en descarga o llegues flojo ese día: entonces primero consolidas el peso y subes cuando vuelvas al tope.</p></div>
+        <div class="rule"><h4>Ninguna señal manda sola</h4><p>Orden decide como un entrenador: pondera a la vez tu frecuencia real y el calendario, las sesiones hechas y perdidas, el volumen completado, las series sin terminar, tu rendimiento y cómo llegas (sueño, energía, músculos y esfuerzo). Dos sesiones flojas tras semanas de entrenar un día no piden descarga; piden retomar el ritmo.</p></div>
         <div class="rule"><h4>RIR, no fallo</h4><p>RIR 1–2 significa terminar la serie sabiendo que podrías haber hecho 1 o 2 repeticiones más. Es suficiente para progresar y te recuperas mejor.</p></div>
         <div class="rule"><h4>Registra por sesión</h4><p>Compara cada sesión con la última vez que hiciste esa misma sesión, no con el mismo día de la semana anterior.</p></div>
-        <div class="rule"><h4>Escucha la fatiga</h4><p>Rellena <b>Cómo llegas hoy</b> antes de entrenar. Si hay varios días flojos seguidos, la página te propondrá una semana de descarga.</p></div>
+        <div class="rule"><h4>Escucha la fatiga</h4><p>Rellena <b>Cómo llegas hoy</b> antes de entrenar. La descarga solo se recomienda si has entrenado con constancia las últimas 4 semanas (al menos el 75% de tus sesiones previstas, con la última hace 10 días o menos) y además hay varias señales de fatiga a la vez: preparación baja, músculos cargados, esfuerzo muy alto o series sin terminar de forma repetida. Si has entrenado poco, no hay carga acumulada que descargar: toca retomar el ritmo y seguir progresando.</p></div>
       </div>
         </div>
       </details>
@@ -1696,12 +1697,63 @@ function nudge(text,key){
 }
 function hushed(k){return state.hush[k]&&state.hush[k]>Date.now();}
 function bindHush(root,after){root.querySelectorAll('.nhide').forEach(function(b){b.addEventListener('click',function(){setIn('hush',b.dataset.k,Date.now()+14*864e5);save();after();});});}
-/* ejercicio estancado: 4 sesiones seguidas registradas sin subir peso */
+/* Contexto de entrenador: ninguna decisión de Orden (descarga, subir peso,
+   estancamiento, volumen del día o mensajes de qué toca) se toma por una
+   sola señal. Todas ponderan este conjunto: frecuencia real y calendario
+   (sesiones hechas frente a previstas y días desde la última), volumen
+   completado frente a prescrito en las últimas 4 sesiones, preparación
+   (sueño, energía, músculos) y esfuerzo recientes, récords de los últimos
+   28 días y si hay descarga activa o recomendada. Lo que la app no recoge
+   (dolor, técnica, comida o sueño fuera del check) no se inventa. */
+/* días de calendario entre una fecha y hoy, como los cuenta una persona */
+function dayDiff(t){var a=new Date();a.setHours(0,0,0,0);var b=new Date(t);b.setHours(0,0,0,0);return Math.round((a-b)/864e5);}
+var ctxCache={k:'',v:null};
+function coachCtx(){
+  var now=Date.now(),DAY=864e5;
+  var key=log.length+'|'+log.reduce(function(s,e){return s+e.date;},0)+'|'+(state.deload?state.deload.end:0)+'|'+days()+'|'+iso(now);
+  if(ctxCache.k===key)return ctxCache.v;
+  var f=fatigue();
+  var past=log.filter(function(e){return e.date<=now;}).sort(function(a,b){return b.date-a.date;});
+  var nd=past.filter(function(e){return !e.deload;});
+  var last4=nd.filter(function(e){return e.total>0;}).slice(0,4);
+  var vd=last4.reduce(function(s,e){return s+e.done;},0),vt=last4.reduce(function(s,e){return s+e.total;},0);
+  var pr=nd.filter(function(e){return prepOf(e)!=null;}).slice(0,3);
+  var rp=nd.filter(function(e){return e.rpe;}).slice(0,3);
+  var PRK=prKeys(),prs28=0;
+  past.forEach(function(e){if(e.date>now-28*DAY)e.ex.forEach(function(x){if(isPr(PRK,e,x))prs28++;});});
+  var v={fat:f,load:f.load,gap:f.load.lastDays,total:past.length,deload:deloadActive(),
+    volN:last4.length,volPct:vt?Math.round(vd/vt*100):null,
+    volLow:last4.filter(function(e){return e.done<e.total*0.9;}).length,
+    prep3:pr.length?avg(pr.map(prepOf)):null,
+    rpe3:rp.length?avg(rp.map(function(e){return e.rpe;})):null,prs28:prs28};
+  ctxCache={k:key,v:v};return v;
+}
+/* Ejercicio estancado, ponderando el conjunto: 4 veces seguidas sin subir
+   peso solo cuenta si han sido en un calendario razonable (las 4 en 9
+   semanas o menos, la última hace 21 días o menos y frecuencia reciente de
+   al menos la mitad de lo previsto), sin progreso en repeticiones cuando
+   constan y completando las series. Si las 4 veces se reparten en meses o
+   hay parones, no es estancamiento: es irregularidad, y el mensaje que toca
+   es retomar el ritmo. Si lo que falla es completar series, tampoco es
+   estancamiento de carga: es volumen, y lo cubren fatiga y el consejo del día. */
 function stalled(id){
-  var ks=[];for(var i=0;i<log.length&&ks.length<4;i++){var e=log[i];if(e.deload)continue;for(var j=0;j<e.ex.length;j++){var x=e.ex[j];if(x.id===id&&x.done>0){var k=num(x.kg);if(k!=null)ks.push(k);break;}}}
-  if(ks.length<4)return null;
-  var oldest=ks[3],maxNew=Math.max(ks[0],ks[1],ks[2]);
-  return maxNew<=oldest?{kg:ks[0],n:4}:null;
+  var occ=[];
+  for(var i=0;i<log.length&&occ.length<4;i++){var e=log[i];if(e.deload)continue;
+    for(var j=0;j<e.ex.length;j++){var x=e.ex[j];
+      if(x.id===id&&x.done>0){var k=num(x.kg);if(k!=null){
+        var reps=null;
+        if(x.sl&&x.sl.length){var rs=0,ok=true;x.sl.forEach(function(r){if(r[2]){var n=num(r[1]);if(n==null)ok=false;else rs+=n;}});if(ok&&rs>0)reps=rs;}
+        occ.push({kg:k,date:e.date,reps:reps,top:!!x.top,done:x.done,n:x.n});
+      }break;}}}
+  if(occ.length<4||occ[0].top)return null;
+  if(Math.max(occ[0].kg,occ[1].kg,occ[2].kg)>occ[3].kg)return null;
+  var spanDays=(occ[0].date-occ[3].date)/864e5,lastDays=dayDiff(occ[0].date);
+  if(spanDays>63||lastDays>21)return null;
+  var ld=coachCtx().load;
+  if(ld.d28<ld.plan28*0.5)return null;
+  if(occ.every(function(o){return o.reps!=null;})&&occ[0].reps>occ[3].reps)return null;
+  if(occ.filter(function(o){return o.done<o.n;}).length>=2)return null;
+  return {kg:occ[0].kg,n:4,weeks:Math.max(1,Math.round(spanDays/7)),lastDays:lastDays};
 }
 function sessionTotal(s){return routine()[s].reduce(function(a,x){return a+x.sets;},0);}
 function days(){return (state.plan&&state.plan.days)||4;}
@@ -1738,11 +1790,52 @@ function lastOf(id){for(var i=0;i<log.length;i++){var e=log[i];for(var j=0;j<e.e
    también en sesiones guardadas antes de este criterio. */
 function prKeys(){var best={},keys={};log.slice().sort(function(a,b){return a.date-b.date;}).forEach(function(e){(e.ex||[]).forEach(function(x){var k=num(x.kg);if(!x.done||k==null||k<=0)return;if(best[x.id]==null||k>best[x.id]){keys[e.id+'|'+x.id]=1;best[x.id]=k;}});});return keys;}
 function isPr(keys,e,x){return !!keys[e.id+'|'+x.id];}
+/* Progresión de cargas: llegar al tope del rango completando las series es
+   la condición para subir, pero no manda sola. Se consolida el peso (hold)
+   si hay descarga activa o fatiga acumulada con descarga recomendada, o si
+   ese ejercicio lleva sin hacerse más de 2,5 veces su intervalo normal en
+   la rotación (mínimo 18 días): tras un parón, primero se repite el peso y
+   se vuelve al tope, y entonces se sube. Las sesiones de descarga no
+   generan subida. El día flojo de hoy lo aplica la ficha (dayState). */
 function suggestion(id){
-  var x=lastOf(id);if(!x||!x.top||x.done<x.n)return null;
+  var found=null;
+  for(var i=0;i<log.length;i++){var e=log[i];if(e.deload)continue;
+    for(var j=0;j<e.ex.length;j++)if(e.ex[j].id===id){found={x:e.ex[j],date:e.date};break;}
+    if(found)break;}
+  if(!found)return null;
+  var x=found.x;
+  if(!x.top||x.done<x.n)return null;
   var last=num(x.kg),cur=num(state.kg[id]);
   if(last==null||(cur!=null&&cur>last))return null;
-  return {from:last,to:last+(last>=20?2.5:1)};
+  var gapDays=dayDiff(found.date);
+  var ctx=coachCtx(),why='';
+  var expected=ORDER.length?ORDER.length/ctx.load.dpw*7:7;
+  var stale=Math.max(18,Math.round(expected*2.5));
+  if(ctx.deload)why='estás en semana de descarga: mantén el peso';
+  else if(ctx.fat.level>=2)why='hay fatiga acumulada y toca descargar: mantén el peso';
+  else if(gapDays>stale)why='hace '+gapDays+' días que no lo haces: consolida este peso y sube cuando vuelvas al tope';
+  return {from:last,to:last+(last>=20?2.5:1),hold:!!why,why:why,gapDays:gapDays};
+}
+/* Cómo viene el día, ponderando el conjunto: check de hoy por componentes
+   (un músculo a 1 o un sueño a 1 no quedan tapados por la media), caída
+   frente a la última sesión igual, parón desde la última sesión, volumen
+   completado en las últimas 4, señales de fatiga y descarga activa.
+   Niveles: deload, low (día flojo), return (vuelta tras 11+ días), mid
+   (justo: entrenar sin forzar ni subir), ok (día para progresar). */
+function dayState(sid){
+  var c=sharedCheck(sid),prep=todayPrep(sid),ctx=coachCtx();
+  var prev=null;for(var i=0;i<log.length;i++){if(log[i].s===sid&&log[i].check){prev=log[i];break;}}
+  var pv=prev?prepOf(prev):null,drop=(pv!=null&&prep!=null)?pv-prep:0;
+  var returning=ctx.total>0&&ctx.gap!=null&&ctx.gap>=11;
+  var tier;
+  if(ctx.deload)tier='deload';
+  else if(prep!=null&&(prep<=2.5||c.musculo===1||c.sueno===1||drop>=1.5))tier='low';
+  else if(returning)tier='return';
+  else if(prep!=null&&(prep<3.5||c.musculo===2||c.sueno===2||drop>=0.8))tier='mid';
+  else if(ctx.fat.kind==='mid'||ctx.fat.kind==='hi')tier='mid';
+  else if(ctx.volN===4&&ctx.volPct!=null&&ctx.volPct<85)tier='mid';
+  else tier='ok';
+  return {tier:tier,prep:prep,check:c,prevPrep:pv,drop:drop,returning:returning,ctx:ctx};
 }
 
 /* =========================================================
@@ -1872,15 +1965,24 @@ function saveSetRows(id,rows){
 
 function renderList(sid){
   var C=CARDS[sid],list=C.list;list.innerHTML='';
-  var low=(todayPrep(sid)||5)<=2.5;
+  var ds=dayState(sid);
   routine()[sid].forEach(function(x,i){
     var id=x.id,li=document.createElement('li');li.className='excard';li.dataset.id=id;
     var sg=suggestion(id),best=bestKg(id),cur=num(state.kg[id]);
     var badges='';
-    if(sg)badges+='<span class="badge up'+(low?' wait':'')+'">'+(low?'Toca subir, pero hoy no: día flojo':'Sube peso · prueba '+fmt1(sg.to)+' kg')+'</span>';
+    if(sg){
+      var wait=sg.hold||ds.tier!=='ok';
+      var txt=!wait?'Sube peso · prueba '+fmt1(sg.to)+' kg'
+        :sg.hold?'Consolida '+fmt1(sg.from)+' kg'
+        :ds.tier==='deload'?'Descarga · mantén '+fmt1(sg.from)+' kg'
+        :ds.tier==='low'?'Toca subir, pero hoy no: día flojo'
+        :ds.tier==='return'?'Consolida '+fmt1(sg.from)+' kg tras el parón'
+        :'Toca subir · hoy vas justo, déjalo para la próxima';
+      badges+='<span class="badge up'+(wait?' wait':'')+'"'+(sg.why?' title="'+esc(cap1(sg.why))+'. La subida sigue pendiente."':'')+'>'+txt+'</span>';
+    }
     if(best&&cur!=null&&cur>best.kg)badges+='<span class="badge pr">Récord · antes '+fmt1(best.kg)+' kg</span>';
     else if(best)badges+='<span class="badge best">Mejor '+fmt1(best.kg)+' kg</span>';
-    var stk=stalled(id);if(stk&&!sg)badges+='<span class="badge stuck">Estancado · 4 sesiones en '+fmt1(stk.kg)+' kg</span>';
+    var stk=stalled(id);if(stk&&!sg)badges+='<span class="badge stuck" title="4 veces en '+stk.weeks+' semanas sin subir peso, completando las series y sin ganar repeticiones.">Sin subir · 4 sesiones en '+fmt1(stk.kg)+' kg</span>';
     var note=state.notes[id];
     li.innerHTML='<div class="xhead"><span class="n">'+pad(i+1)+'</span><div class="xmain"><h4 class="name">'+esc(x.name)+
       (x.tip?'<small>'+esc(x.tip)+'</small>':'')+
@@ -1965,18 +2067,40 @@ function syncCard(sid){
   var C=CARDS[sid],c=sharedCheck(sid);
   C.ready.querySelectorAll('.scale').forEach(function(g){var cur=c[g.dataset.k];g.querySelectorAll('.sc').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.v===cur?'true':'false');});});
   var rv=state.rpe[sid];C.rpe.querySelectorAll('.sc').forEach(function(b){b.setAttribute('aria-pressed',+b.dataset.v===rv?'true':'false');});
-  var box=C.ready.querySelector('.rcmp'),today=todayPrep(sid);
-  var wasLow=box.dataset.low==='1',isLow=today!=null&&today<=2.5;
-  if(today==null){box.innerHTML='';box.className='rcmp';box.dataset.low='0';if(wasLow)renderList(sid);return;}
-  var prev=null;for(var i=0;i<log.length;i++){if(log[i].s===sid&&log[i].check){prev=log[i];break;}}
-  var pv=prev?prepOf(prev):null,drop=pv!=null?pv-today:0;
-  var cmp=pv!=null?'Hoy <b>'+fmt1(today)+'</b> · último '+LABEL[sid]+' <b>'+fmt1(pv)+'</b>. ':'Hoy <b>'+fmt1(today)+'</b> sobre 5. ';
+  var box=C.ready.querySelector('.rcmp'),ds=dayState(sid),ctx=ds.ctx,ld=ctx.load;
+  var wasTier=box.dataset.tier;
+  /* sin check de hoy solo se habla si el calendario ya dice algo claro:
+     descarga activa, vuelta tras un parón o descarga recomendada */
+  if(ds.prep==null&&ds.tier!=='deload'&&ds.tier!=='return'&&ctx.fat.kind!=='hi'){
+    box.innerHTML='';box.className='rcmp';box.dataset.tier=ds.tier;
+    if(wasTier&&wasTier!==ds.tier)renderList(sid);return;
+  }
+  var cmp='';
+  if(ds.prep!=null){
+    cmp='Hoy <b>'+fmt1(ds.prep)+'</b> sobre 5 (sueño '+ds.check.sueno+' · energía '+ds.check.energia+' · músculos '+ds.check.musculo+')'+
+      (ds.prevPrep!=null?' · último '+LABEL[sid]+' <b>'+fmt1(ds.prevPrep)+'</b>':'')+'. ';
+  }
   var adv,cls;
-  if(isLow||drop>=1.5){cls='low';adv='Día flojo. Mantén los pesos de referencia y busca RIR 2–3 en vez de 0–1. Si en la primera serie de un ejercicio pierdes 2 o más repeticiones respecto a lo normal, quítale una serie. Hoy no toca subir peso.';}
-  else if(today<3.5||drop>=0.8){cls='mid';adv='Algo por debajo. Entrena normal pero sin forzar al fallo y deja la subida de peso para el siguiente '+LABEL[sid]+'.';}
-  else{cls='ok';adv='Buen día. Entrena según el plan y, si completas el rango alto, sube peso.';}
-  box.className='rcmp '+cls;box.innerHTML=cmp+adv;box.dataset.low=isLow?'1':'0';
-  if(wasLow!==isLow)renderList(sid);
+  if(ds.tier==='deload'){cls='mid';adv='Semana de descarga: mitad de series por ejercicio, RIR 3–4 y sin subir peso, llegues como llegues hoy.';}
+  else if(ds.tier==='low'){cls='low';adv='Día flojo'+(ds.returning?' y vuelves tras '+ctx.gap+' días sin entrenar':'')+'. Mantén los pesos de referencia y busca RIR 2–3 en vez de 0–1. Si en la primera serie de un ejercicio pierdes 2 o más repeticiones respecto a lo normal, quítale una serie. Hoy no toca subir peso.';}
+  else if(ds.tier==='return'){cls='mid';adv='Vuelves tras '+ctx.gap+' días sin entrenar ('+ld.d28+' de '+ld.plan28+' sesiones en 28 días). Sesión de readaptación: pesos de referencia o un punto por debajo, RIR 2–3 y el objetivo es completar las series, no subir peso. La progresión vuelve la próxima vez que llegues al tope.';}
+  else if(ds.tier==='mid'){
+    cls='mid';
+    var why=[];
+    if(ds.prep!=null&&ds.prep<3.5)why.push('llegas justo de preparación');
+    if(ctx.fat.kind==='mid')why.push('hay una señal de fatiga acumulada');
+    if(ctx.fat.kind==='hi')why.push('hay fatiga acumulada y toca descargar');
+    if(ctx.volN===4&&ctx.volPct!=null&&ctx.volPct<85)why.push('en tus últimas 4 sesiones completaste el '+ctx.volPct+'% de las series');
+    adv='Entrena normal pero sin forzar al fallo y deja las subidas de peso para el siguiente '+LABEL[sid]+'. Prioriza completar todas las series'+(why.length?': '+why.join(' y '):'')+'.';
+  }
+  else{
+    cls='ok';
+    var ups=routine()[sid].filter(function(x){var s=suggestion(x.id);return s&&!s.hold;}).length;
+    if(ctx.fat.kind==='low')adv='Buen día. Vienes de semanas irregulares ('+ld.d28+' de '+ld.plan28+' sesiones en 28 días): completa la sesión entera y sube solo donde llegues al tope del rango.';
+    else adv='Buen día y constancia detrás ('+ld.d28+' de '+ld.plan28+' sesiones en 28 días). Entrena según el plan'+(ups?': toca subir peso en '+ups+(ups===1?' ejercicio':' ejercicios')+'.':'; si completas el rango alto, marca el tope y la próxima vez subes.');
+  }
+  box.className='rcmp '+cls;box.innerHTML=cmp+adv;box.dataset.tier=ds.tier;
+  if(wasTier&&wasTier!==ds.tier)renderList(sid);
 }
 
 function finish(sid){
@@ -2147,23 +2271,65 @@ show(['#comida','#registro','#guia','#checkin'].indexOf(location.hash)>=0?locati
    ========================================================= */
 function prepOf(e){return e.check&&e.check.sueno&&e.check.energia&&e.check.musculo?(e.check.sueno+e.check.energia+e.check.musculo)/3:null;}
 function deloadActive(){return !!(state.deload&&Date.now()<=state.deload.end);}
+/* Criterios objetivos de descarga. Primero la puerta de carga acumulada:
+   sin constancia reciente no hay fatiga acumulada que descargar, aunque
+   haya sesiones sueltas flojas o con series sin terminar.
+   Puerta (las tres a la vez):
+     - Últimos 28 días: sesiones hechas >= 75% de las previstas según los
+       días/semana del plan (plan.days; sin plan, 4) y mínimo 8 sesiones.
+     - Últimos 14 días: sesiones hechas >= 75% de las previstas en 2 semanas.
+     - Última sesión hace 10 días o menos.
+   Señales de fatiga (solo cuentan si la puerta se cumple; hacen falta 2+):
+     - Preparación media <= 2,5/5 en las 3 últimas sesiones con check.
+     - Músculos <= 2/5 en 2 sesiones seguidas con check.
+     - Esfuerzo >= 9 en las 3 últimas sesiones, o subida >= 1,5 puntos de
+       media frente a las 3 anteriores.
+     - Volumen incompleto repetido: 3+ de las últimas 4 sesiones por debajo
+       del 90% de series, o total de las últimas 4 por debajo del 85%.
+   El tiempo sin descarga ya no es una señal: como mucho, contexto cuando
+   la puerta se cumple. Las señales detectadas sin puerta van en `loose`
+   (se enseñan, pero no cuentan ni recomiendan nada). */
 function fatigue(){
+  var now=Date.now(),DAY=864e5;
+  var dpw=Math.min(7,Math.max(1,+days()||4));
+  var plan28=dpw*4,plan14=dpw*2;
+  var past=log.filter(function(e){return e.date<=now;});
+  var d28=past.filter(function(e){return e.date>now-28*DAY;}).length;
+  var d14=past.filter(function(e){return e.date>now-14*DAY;}).length;
+  var last=past.length?Math.max.apply(null,past.map(function(e){return e.date;})):0;
+  var lastDays=last?dayDiff(last):null;
+  var gate=d28>=8&&d28>=plan28*0.75&&d14>=plan14*0.75&&lastDays!=null&&lastDays<=10;
   var since=state.deload?state.deload.end:0;
-  var L=log.filter(function(e){return e.date>since&&!e.deload;});
-  var sig=[];
+  var L=past.filter(function(e){return e.date>since&&!e.deload;}).sort(function(a,b){return b.date-a.date;});
+  var det=[];
   var pr=L.filter(function(e){return prepOf(e)!=null;});
-  if(pr.length>=3&&pr.slice(0,3).every(function(e){return prepOf(e)<=2.5;}))sig.push('Preparación baja (2,5 o menos) en tus 3 últimas sesiones.');
+  if(pr.length>=3){var pm=avg(pr.slice(0,3).map(prepOf));if(pm<=2.5)det.push('Preparación media de '+fmt1(pm)+'/5 en tus 3 últimas sesiones con check (sueño, energía y músculos).');}
   var mu=L.filter(function(e){return e.check&&e.check.musculo;});
-  if(mu.length>=2&&mu[0].check.musculo<=2&&mu[1].check.musculo<=2)sig.push('Llegas con los músculos cargados 2 sesiones seguidas.');
+  if(mu.length>=2&&mu[0].check.musculo<=2&&mu[1].check.musculo<=2)det.push('Músculos cargados 2 sesiones seguidas ('+mu[1].check.musculo+' y '+mu[0].check.musculo+' de 5).');
   var rp=L.filter(function(e){return e.rpe;});
-  if(rp.length>=3&&rp.slice(0,3).every(function(e){return e.rpe>=9;}))sig.push('Esfuerzo de 9 o más en las 3 últimas sesiones.');
-  else if(rp.length>=6){var a=avg(rp.slice(0,3).map(function(e){return e.rpe;})),b=avg(rp.slice(3,6).map(function(e){return e.rpe;}));if(a-b>=1.5)sig.push('El esfuerzo ha subido '+fmt1(a-b)+' puntos respecto a las 3 sesiones anteriores.');}
-  var ter=L.filter(function(e){return e.check||e.rpe;});
-  if(ter.length>=2&&ter[0].done<ter[0].total*0.9&&ter[1].done<ter[1].total*0.9)sig.push('Has dejado series sin hacer en las 2 últimas sesiones.');
-  var first=L.length?L[L.length-1].date:0,ref=state.deload?state.deload.end:first;
-  var weeks=ref?Math.floor((Date.now()-ref)/(7*864e5)):0;
-  if(weeks>=8)sig.push('Llevas '+weeks+' semanas sin descarga.');
-  return {sig:sig,level:sig.length>=2?2:sig.length};
+  if(rp.length>=3&&rp.slice(0,3).every(function(e){return e.rpe>=9;}))det.push('Esfuerzo de 9 o más en tus 3 últimas sesiones ('+rp.slice(0,3).reverse().map(function(e){return e.rpe;}).join(', ')+' de 10).');
+  else if(rp.length>=6){var a=avg(rp.slice(0,3).map(function(e){return e.rpe;})),b=avg(rp.slice(3,6).map(function(e){return e.rpe;}));if(a-b>=1.5)det.push('El esfuerzo medio ha subido de '+fmt1(b)+' a '+fmt1(a)+' (de 10) frente a las 3 sesiones anteriores.');}
+  var last4=L.filter(function(e){return e.total>0;}).slice(0,4);
+  if(last4.length===4){
+    var low=last4.filter(function(e){return e.done<e.total*0.9;}).length;
+    var vd=last4.reduce(function(s,e){return s+e.done;},0),vt=last4.reduce(function(s,e){return s+e.total;},0);
+    var frac=last4.slice().reverse().map(function(e){return e.done+'/'+e.total;}).join(', ');
+    if(low>=3&&vd<vt*0.85)det.push('Series sin terminar de forma repetida: '+low+' de tus últimas 4 sesiones por debajo del 90% ('+frac+') y en total el '+Math.round(vd/vt*100)+'% de las series prescritas.');
+    else if(low>=3)det.push('Series sin terminar de forma repetida: '+low+' de tus últimas 4 sesiones por debajo del 90% de series ('+frac+').');
+    else if(vd<vt*0.85)det.push('Volumen incompleto repetido: en tus últimas 4 sesiones has hecho el '+Math.round(vd/vt*100)+'% de las series prescritas ('+vd+'/'+vt+'; '+frac+').');
+  }
+  var ctx='';
+  if(gate){
+    var first=past.length?Math.min.apply(null,past.map(function(e){return e.date;})):0;
+    var ref=state.deload?state.deload.end:first;
+    var weeks=ref?Math.floor((now-ref)/(7*DAY)):0;
+    if(weeks>=8)ctx=state.deload?'Llevas '+weeks+' semanas desde tu última descarga.':'Llevas '+weeks+' semanas desde tu primera sesión registrada sin una descarga.';
+  }
+  var level=!gate?0:(det.length>=2?2:det.length);
+  return {level:level,gate:gate,sig:gate?det:[],loose:gate?[]:det,ctx:ctx,
+    kind:!past.length?'none':(!gate?'low':(level>=2?'hi':(level===1?'mid':'ok'))),
+    load:{dpw:dpw,d28:d28,plan28:plan28,d14:d14,plan14:plan14,lastDays:lastDays,
+      need28:Math.ceil(Math.max(8,plan28*0.75)),need14:Math.ceil(plan14*0.75)}};
 }
 var DLTXT='Mismos ejercicios y pesos de referencia, la mitad de series de cada uno y RIR 3–4. Sin ir al fallo.';
 function renderFat(){
@@ -2171,9 +2337,17 @@ function renderFat(){
   if(deloadActive()){
     h='<div class="fstate dl"><span class="fk">Semana de descarga</span><p>Hasta el '+fmtDay(state.deload.end)+'. '+DLTXT+'</p><button type="button" class="reset" id="fend">Terminar descarga</button></div>';
   }else{
-    var T=[['ok','Recuperando bien','No hay señales de fatiga acumulada. Sigue con el plan.'],['mid','Atento','Hay una señal de fatiga. Esta semana no fuerces al fallo y vigila cómo llegas a las próximas sesiones.'],['hi','Descarga recomendada','Hay varias señales a la vez. Una semana de descarga ahora te permitirá volver a progresar. '+DLTXT]][f.level];
+    var ld=f.load,nums='En los últimos 28 días has hecho <b>'+ld.d28+' de las '+ld.plan28+' sesiones previstas</b> ('+ld.dpw+' por semana) y en los últimos 14 días, <b>'+ld.d14+' de '+ld.plan14+'</b>'+(ld.lastDays!=null&&ld.lastDays>0?'; tu última sesión fue hace '+ld.lastDays+(ld.lastDays===1?' día':' días'):'')+'.';
+    var T;
+    if(f.kind==='none')T=['ok','Recuperando bien','Aún no hay sesiones registradas. Cuando entrenes con constancia, aquí verás si hay fatiga acumulada o no.'];
+    else if(f.kind==='low')T=['ok','Retoma el ritmo, sin descargar',nums+' Con esa frecuencia reciente no hay carga acumulada que descargar, así que una semana de descarga ahora no toca: toca retomar el ritmo y seguir con la progresión normal. Si una sesión se te queda corta, pasa a la siguiente tal cual está programada.'];
+    else if(f.kind==='ok')T=['ok','Recuperando bien',nums+' Hay constancia y ninguna señal de fatiga acumulada. Sigue con el plan.'];
+    else if(f.kind==='mid')T=['mid','Atento',nums+' Hay carga acumulada y una señal de fatiga. Esta semana no fuerces al fallo y vigila cómo llegas a las próximas sesiones; con una sola señal no toca descargar.'];
+    else T=['hi','Descarga recomendada',nums+' Hay carga acumulada y varias señales de fatiga a la vez. Toca una semana de descarga: '+DLTXT];
     h='<div class="fstate '+T[0]+'"><span class="fk">'+T[1]+'</span><p>'+T[2]+'</p>';
     if(f.sig.length)h+='<ul class="fsig">'+f.sig.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>';
+    if(f.loose.length)h+='<p class="note">Señales sueltas en tu registro. Sin carga acumulada no justifican descargar:</p><ul class="fsig">'+f.loose.map(function(x){return '<li>'+x+'</li>';}).join('')+'</ul>';
+    if(f.ctx)h+='<p class="note">'+f.ctx+'</p>';
     h+='<button type="button" class="reset" id="fstart">Empezar semana de descarga</button></div>';
     if(f.level>=2&&!hushed('fat'))h+=nudge('Si la fatiga se te acumula a menudo, el problema suele estar en la recuperación, el sueño o la alimentación, no en la rutina. Lo revisamos juntos en la asesoría.','fat');
   }
@@ -2196,17 +2370,37 @@ function renderChart(){
     '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Preparación y esfuerzo de las últimas sesiones">'+g+line(function(e){var p=prepOf(e);return p==null?null:p*2;},'lp')+line(function(e){return e.rpe||null;},'lr')+xl+'</svg>'+
     '<p class="note">Si las líneas se separan, con la preparación bajando y el esfuerzo subiendo, la fatiga se está acumulando.</p>';
 }
+/* Banner de qué toca hoy, por orden de peso: descarga activa, descarga
+   recomendada (solo con puerta de carga y 2+ señales), vuelta tras un
+   parón de 11+ días, ritmo bajo sin carga acumulada (mitad o menos de lo
+   previsto en 28 días con historial detrás) y estancamiento real. */
 function renderBanner(){
   var bn=document.getElementById('banner');
   if(deloadActive()){bn.hidden=false;bn.className='banner dl';bn.innerHTML='<b>Semana de descarga</b> hasta el '+fmtDay(state.deload.end)+'. '+DLTXT;return;}
-  if(fatigue().level>=2){bn.hidden=false;bn.className='banner hi';bn.innerHTML='<b>Descarga recomendada.</b> Tu registro muestra varias señales de fatiga. <button type="button" class="linkbtn" id="seefat">Ver por qué</button>';
+  var ctx=coachCtx(),ff=ctx.fat,ld=ctx.load;
+  if(ff.level>=2){bn.hidden=false;bn.className='banner hi';bn.innerHTML='<b>Descarga recomendada.</b> '+ld.d28+' de '+ld.plan28+' sesiones en 28 días y '+ff.sig.length+' señales de fatiga a la vez. <button type="button" class="linkbtn" id="seefat">Ver por qué</button>';
     document.getElementById('seefat').addEventListener('click',function(){show('registro');});return;}
-  var st=Object.keys(EX).filter(function(id){return stalled(id)&&!suggestion(id);});
-  if(st.length&&!hushed('stall')){
-    var names=st.slice(0,2).map(function(id){return EX[id].name.toLowerCase();});
+  var nx=nextSession();
+  if(ctx.total>0&&ctx.gap!=null&&ctx.gap>=11&&!hushed('ret'+(log[0]?log[0].date:0))){
     bn.hidden=false;bn.className='banner stuckb';
-    bn.innerHTML='<b>'+(st.length===1?'Llevas 4 sesiones sin subir en '+esc(names[0])+'.':'Llevas 4 sesiones sin subir en '+esc(names.join(' y '))+(st.length>2?' y '+(st.length-2)+' más':'')+'.')+'</b>'+
-      '<p class="bnote">Apúntalo en tu próximo check-in para que Albert ajuste el plan. <button type="button" class="linkbtn nhide" data-k="stall">Ahora no</button></p>';
+    bn.innerHTML='<b>Vuelves tras '+ctx.gap+' días sin entrenar.</b> Hoy toca '+(nx?esc(LABEL[nx]):'tu sesión')+': sesión de readaptación, pesos de referencia o un punto por debajo y a completar series. Sin descargar y sin subir peso el primer día.'+
+      '<p class="bnote"><button type="button" class="linkbtn nhide" data-k="ret'+(log[0]?log[0].date:0)+'">Ahora no</button></p>';
+    bindHush(bn,renderBanner);return;
+  }
+  if(ff.kind==='low'&&ctx.total>=8&&ld.d28<=ld.plan28/2&&!hushed('low'+iso(weekStart()))){
+    bn.hidden=false;bn.className='banner stuckb';
+    bn.innerHTML='<b>Ritmo bajo: '+ld.d28+' de '+ld.plan28+' sesiones en 28 días.</b> Con esa frecuencia no hay carga acumulada que descargar: toca retomar el ritmo y seguir con la progresión normal. <button type="button" class="linkbtn" id="seefat">Ver por qué</button>'+
+      '<p class="bnote"><button type="button" class="linkbtn nhide" data-k="low'+iso(weekStart())+'">Ahora no</button></p>';
+    document.getElementById('seefat').addEventListener('click',function(){show('registro');});
+    bindHush(bn,renderBanner);return;
+  }
+  var st=Object.keys(EX).map(function(id){var s=stalled(id),sg=suggestion(id);return s&&!(sg&&!sg.hold)?{id:id,weeks:s.weeks}:null;}).filter(Boolean);
+  if(st.length&&!hushed('stall')){
+    var names=st.slice(0,2).map(function(o){return EX[o.id].name.toLowerCase();});
+    var wks=Math.max.apply(null,st.map(function(o){return o.weeks;}));
+    bn.hidden=false;bn.className='banner stuckb';
+    bn.innerHTML='<b>'+(st.length===1?'Llevas 4 sesiones sin subir en '+esc(names[0]):'Llevas 4 sesiones sin subir en '+esc(names.join(' y '))+(st.length>2?' y '+(st.length-2)+' más':''))+' en '+wks+(wks===1?' semana':' semanas')+', completando las series.</b>'+
+      '<p class="bnote">Con constancia detrás, eso sí es estancamiento: apúntalo en tu próximo check-in para que Albert ajuste el plan. <button type="button" class="linkbtn nhide" data-k="stall">Ahora no</button></p>';
     bindHush(bn,renderBanner);return;
   }
   bn.hidden=true;
@@ -2418,9 +2612,9 @@ function askPrompt(){
   var f=fatigue();
   var q=askQ.value.trim();
   return 'Actúa como entrenador personal. Analiza el registro de entrenamiento de un usuario que sigue la rutina "'+state.plan.tplName+'" ('+ORDER.map(function(s){return LABEL[s];}).join(', ')+') en '+days()+' días por semana, con doble progresión y control de fatiga. Objetivo del usuario: '+(state.plan.goal||'no indicado')+'.\n\n'+
-    'Responde en español de España, directo y concreto, en un máximo de 220 palabras, con estas cuatro partes y estos títulos en negrita: **Resumen**, **Lo que va bien**, **Lo que vigilar**, **Próximos pasos** (3 acciones concretas). Usa guiones para las listas. Básate solo en los datos; si faltan datos para algo, dilo en una frase. No inventes cifras.\n\n'+
+    'Responde en español de España, directo y concreto, en un máximo de 220 palabras, con estas cuatro partes y estos títulos en negrita: **Resumen**, **Lo que va bien**, **Lo que vigilar**, **Próximos pasos** (3 acciones concretas). Usa guiones para las listas. Básate solo en los datos; si faltan datos para algo, dilo en una frase. No inventes cifras ni prometas resultados. Decide como un entrenador personal ponderando todo el contexto a la vez (frecuencia real y calendario, sesiones hechas y perdidas, volumen completado frente a prescrito, series sin terminar, rendimiento y estancamiento, sueño, energía, músculos y esfuerzo cuando consten): ninguna decisión por una sola señal. Una descarga solo con carga acumulada y varias señales de fatiga; si la frecuencia reciente es baja, toca retomar el ritmo y la progresión normal, no descargar.\n\n'+
     (q?'Pregunta concreta del usuario (respóndela dentro del análisis): '+q+'\n\n':'')+
-    'Hoy: '+iso(Date.now())+'\nSiguiente sesión: '+LABEL[nextSession()]+'\nEstado de fatiga calculado: '+['sin señales','una señal','descarga recomendada'][f.level]+(f.sig.length?' ('+f.sig.join(' ')+')':'')+(deloadActive()?'\nAhora mismo está en semana de descarga.':'')+'\n\n'+
+    'Hoy: '+iso(Date.now())+'\nSiguiente sesión: '+LABEL[nextSession()]+'\nEstado de fatiga calculado: '+({none:'sin sesiones registradas',low:'sin carga acumulada, no toca descargar (retomar ritmo y progresión normal)',ok:'con constancia y sin señales',mid:'una señal de fatiga, vigilar sin descargar',hi:'descarga recomendada'}[f.kind])+' (sesiones últimos 28 días: '+f.load.d28+'/'+f.load.plan28+' previstas; últimos 14 días: '+f.load.d14+'/'+f.load.plan14+(f.load.lastDays!=null?'; última sesión hace '+f.load.lastDays+' días':'')+')'+(f.sig.length?' Señales: '+f.sig.join(' '):'')+(f.loose.length?' Señales sueltas que no cuentan sin carga acumulada: '+f.loose.join(' '):'')+(f.ctx?' '+f.ctx:'')+(deloadActive()?'\nAhora mismo está en semana de descarga.':'')+'\n\n'+
     'Rutina actual (nombre series×reps RIR, grupo):\n'+rt+'\n\n'+
     'Registro de las últimas 6 semanas (fecha, sesión, series hechas/programadas, preparación 1–5, esfuerzo 1–10; por ejercicio: peso, series hechas/programadas, "tope" si llegó al tope del rango, "RÉCORD" si superó su mejor peso):\n'+(L||'(sin sesiones registradas)');
 }
@@ -4720,6 +4914,19 @@ function renderCheckinView(){
   var r=ckRange(),s=ckStats(r.from,r.to),c=state.ck||{},wa=wAvg(0,7),hp=habPct(r.from,r.to),tw=state.daily[dayIso(0)],fs=foodSummary(r.from,r.to);
   if(ckForm.peso==null&&tw&&tw.w!=null)ckForm.peso=String(tw.w).replace('.',',');
   var scale=function(k,label,hint){var h='<div class="rrow"><span class="rq">'+label+'</span><div class="scale" data-k="'+k+'">';for(var v=1;v<=5;v++)h+='<button type="button" class="sc" data-v="'+v+'" aria-pressed="'+(ckForm[k]===v)+'">'+v+'</button>';return h+'</div><span class="rhint">'+hint+'</span></div>';};
+  /* lectura de cómo vas ponderando el conjunto, no una cifra suelta */
+  var ctx=coachCtx(),ff=ctx.fat,ld=ctx.load,lectura='';
+  if(ctx.total){
+    lectura='Lectura del conjunto: '+ld.d28+' de '+ld.plan28+' sesiones en 28 días'+
+      (ctx.volN===4&&ctx.volPct!=null?', '+ctx.volPct+'% de las series completadas en las últimas 4 sesiones':'')+
+      (ctx.prep3!=null?', preparación media '+fmt1(ctx.prep3)+'/5':'')+
+      (ctx.rpe3!=null?', esfuerzo medio '+fmt1(ctx.rpe3)+'/10':'')+
+      (ctx.prs28?', '+ctx.prs28+(ctx.prs28===1?' récord':' récords')+' en 28 días':'')+'. '+
+      ({none:'',low:'Sin carga acumulada: no toca descargar, toca retomar el ritmo y la progresión normal.',
+        ok:'Constancia sin señales de fatiga acumulada: a seguir progresando.',
+        mid:'Una señal de fatiga con constancia detrás: vigilar sin descargar.',
+        hi:'Carga acumulada y varias señales de fatiga: toca semana de descarga.'}[ff.kind]||'');
+  }
   var ckNotes=[];
   if(!s.n)ckNotes.push('Todavía no hay sesiones registradas en este periodo: series, preparación y esfuerzo aparecerán cuando termines tu primera sesión.');
   else if(!s.total)ckNotes.push('Series aparecerá cuando tus sesiones tengan series marcadas.');
@@ -4729,6 +4936,7 @@ function renderCheckinView(){
   box.innerHTML=
     '<p class="note">'+(c.last?'Último check-in: '+fmtDay(c.last)+'. ':'')+'Este check-in recoge tus entrenos '+(r.again?'desde el '+fmtShort(r.from)+' (lo vuelves a generar, así que incluye lo mismo que el anterior)':'desde el '+fmtShort(r.from))+'.</p>'+
     '<div class="mgrid">'+[['Sesiones',s.n+' / '+s.planned],['Series',s.total?s.done+' / '+s.total:'—'],['Preparación',s.prep!=null?fmt1(s.prep)+' / 5':'—'],['Esfuerzo',s.rpe!=null?fmt1(s.rpe)+' / 10':'—'],['Récords',s.prs.length],['Peso medio 7 días',wa!=null?fmt1(wa)+' kg':'—'],['Hábitos',hp.pct!=null?hp.pct+' %':'—'],['Comida',fs.days?fs.avgKcal.toLocaleString('es-ES')+' kcal · '+fs.avgP+' g prot.':'—']].map(function(x){return '<div class="mcell"><span class="k">'+x[0]+'</span><span class="v">'+x[1]+'</span></div>';}).join('')+'</div>'+
+    (lectura?'<p class="note">'+lectura+'</p>':'')+
     (ckNotes.length?'<p class="note">'+ckNotes.join(' ')+'</p>':'')+
     '<div class="ckform">'+
       '<label class="eyebrow" for="ck-peso">Peso de esta mañana (kg)</label><input id="ck-peso" class="shinput" inputmode="decimal" value="'+esc(ckForm.peso||'')+'" placeholder="Ej.: 78,4">'+
@@ -4753,7 +4961,7 @@ function renderCheckinView(){
     var r2=ckRange(),s2=ckStats(r2.from,r2.to),PRK=prKeys();
     var payload={v:1,cid:state.plan.cid,name:state.plan.name,planVer:state.plan.ver,at:Date.now(),from:r2.from,to:r2.to,
       form:{peso:num(ckForm.peso),dieta:ckForm.dieta||0,sueno:ckForm.sueno||0,energia:ckForm.energia||0,estres:ckForm.estres||0,mol:(ckForm.mol||'').trim(),com:(ckForm.com||'').trim()},
-      fat:fatigue(),stalled:s2.stalled,fd:foodSummary(r2.from,r2.to).fd,kg:state.kg,hb:habits(),dd:Object.keys(state.daily).filter(function(k){return k>=iso(r2.from-864e5)&&k<=iso(r2.to);}).sort().map(function(k){var e=state.daily[k];return [k,e.w!=null?e.w:0,habits().map(function(h){return e.h&&e.h[h]?'1':'0';}).join('')];}),
+      fat:fatigue(),ctx:(function(c){return {load:c.load,gap:c.gap,volPct:c.volPct,volLow:c.volLow,prep3:c.prep3,rpe3:c.rpe3,prs28:c.prs28,total:c.total};})(coachCtx()),stalled:s2.stalled,fd:foodSummary(r2.from,r2.to).fd,kg:state.kg,hb:habits(),dd:Object.keys(state.daily).filter(function(k){return k>=iso(r2.from-864e5)&&k<=iso(r2.to);}).sort().map(function(k){var e=state.daily[k];return [k,e.w!=null?e.w:0,habits().map(function(h){return e.h&&e.h[h]?'1':'0';}).join('')];}),
       e:s2.entries.map(function(e){return {d:e.date,s:e.s,l:LABEL[e.s]||e.label||e.s,dn:e.done,t:e.total,c:e.check||null,r:e.rpe||0,u:e.dur||0,dl:e.deload?1:0,x:e.ex.map(function(x){return [x.id,x.name,x.kg||'',x.done,x.n,x.top?1:0,isPr(PRK,e,x)?1:0,x.m||''];})};})};
     Codec.encode(Codec.CHECK,payload).then(function(code){
       state.ck={last:payload.at,from:r2.from};save();renderCkRem();
