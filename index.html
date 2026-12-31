@@ -1000,6 +1000,8 @@ header p{font-size:.85rem}
 .fhit .hkcal{flex:0 0 auto;text-align:right;font-family:var(--f-mono);font-size:.82rem;font-variant-numeric:tabular-nums}
 .fhit .hkcal span{color:var(--muted);font-size:.72rem}
 .fbadge{display:inline-block;background:var(--green);color:#0a0a0c;border-radius:999px;padding:1px 7px;font-family:var(--f-mono);font-size:.62rem;font-weight:600;letter-spacing:.08em;margin-bottom:3px}
+.fbadge.base{background:var(--surface2);color:var(--muted)}
+.fbadge+.fbadge{margin-left:4px}
 .fdiv{display:flex;align-items:center;gap:10px;color:var(--muted);font-family:var(--f-mono);font-size:.7rem;letter-spacing:.08em;text-transform:uppercase}
 .fdiv::before,.fdiv::after{content:"";flex:1;border-top:1px solid var(--line)}
 .fpick{display:flex;flex-direction:column;gap:8px;background:var(--surface2);border-radius:10px;padding:12px}
@@ -1333,7 +1335,7 @@ header p{font-size:.85rem}
         <li><b>Al acabar, puntúa el esfuerzo y pulsa Terminar sesión.</b> Se guarda en tu bitácora con fecha, pesos y duración.</li>
         <li><b>Comparte tu entreno.</b> Con <b>Crear historia</b> generas una imagen lista para tus historias de Instagram.</li>
         <li><b>Cada mañana, apunta tu peso y tus hábitos.</b> En la tarjeta <b>Hoy</b>, arriba de la rutina. Cuenta la media semanal, no el peso de un día.</li>
-        <li><b>Come sin pensar.</b> En la pestaña <b>Comida</b>, despliega <b>Opciones en porciones</b>: tienes opciones cerradas para desayuno, comida, merienda y cena, con los gramos ya calculados. Toca <b>Añadir</b> y se apunta en tu conteo del día; si comes otra cosa, despliega <b>Apuntar a mano</b>: escanea su código de barras o su QR con la cámara, búscala por nombre o copia los valores por 100 g de la etiqueta y pon los gramos que comes, que el total se calcula solo. Todo queda guardado en <b>Comidas habituales</b> para repetirlo con un toque. Y si siempre juntas los mismos ingredientes —un batido de leche, proteína y ColaCao—, toca <b>Crear comida</b>, júntalos una vez con sus gramos y después lo apuntas como una sola comida, sin entrar cada ingrediente por separado. Si ya apuntada comes más o menos, toca esa comida en el conteo y modifica sus cantidades: gramos, raciones o el total a mano.</li>
+        <li><b>Come sin pensar.</b> En la pestaña <b>Comida</b>, despliega <b>Opciones en porciones</b>: tienes opciones cerradas para desayuno, comida, merienda y cena, con los gramos ya calculados. Toca <b>Añadir</b> y se apunta en tu conteo del día; si comes otra cosa, despliega <b>Apuntar a mano</b>: escanea su código de barras o su QR con la cámara, búscala por nombre —primero salen tus habituales y la base precargada de Orden, con valores aproximados: manda la etiqueta del envase— o copia los valores por 100 g de la etiqueta y pon los gramos que comes, que el total se calcula solo. Todo queda guardado en <b>Comidas habituales</b> para repetirlo con un toque. Y si siempre juntas los mismos ingredientes —un batido de leche, proteína y ColaCao—, toca <b>Crear comida</b>, júntalos una vez con sus gramos y después lo apuntas como una sola comida, sin entrar cada ingrediente por separado. Si ya apuntada comes más o menos, toca esa comida en el conteo y modifica sus cantidades: gramos, raciones o el total a mano.</li>
         <li><b>Cada 15 días, haz tu check-in.</b> En la pestaña <b>Check-in</b> apuntas cómo te encuentras, haces tus fotos de progreso y le envías el código a Albert. La app te avisa cuando toca.</li>
         <li><b>Revisa cómo vas.</b> En <b>Bitácora</b> tienes calendario, récords, fatiga y el análisis de "¿Cómo voy?".</li>
       </ol>
@@ -2930,6 +2932,153 @@ var FOOD_EQ=[
   ['Hidratos','300 g arroz cocido = 260 g pasta cocida = 500 g patata = 450 g boniato = 155 g pan integral.'],
   ['Grasas','10 g aceite de oliva = 15 g nueces o almendras = 50 g aguacate.']
 ];
+/* Base propia precargada de Orden: 110 alimentos con valores por 100 g,
+   para todos los clientes y sin conexión. Procedencia: productos
+   Hacendado y platos de Mercadona Listo para Comer desde etiquetas y
+   Open Food Facts; alimentos genéricos con valores estándar
+   BEDCA/USDA y etiquetas típicas en España. Son valores aproximados:
+   si la etiqueta del envase dice otra cosa, manda la etiqueta.
+   Complementa a los habituales de cada cliente y a Open Food Facts,
+   que se sigue consultando después en el buscador. */
+var FOOD_BASE=[
+  {"name":"Noodles teriyaki con cerdo y gambón","brand":"Hacendado","cat":"Plato preparado","kcal100":166,"p100":8.6,"c100":22.0,"f100":5.1,"portionName":"1 bandeja","portionGrams":280},
+  {"name":"Noodles yakisoba con carne y verduras","brand":"Hacendado","cat":"Plato preparado","kcal100":190,"p100":5.7,"c100":26.0,"f100":7.2,"portionName":"1 bandeja","portionGrams":300},
+  {"name":"Pollo teriyaki con arroz","brand":"Mercadona Listo para Comer","cat":"Plato preparado","kcal100":164,"p100":9.7,"c100":21.0,"f100":4.8,"portionName":"1 bandeja","portionGrams":300},
+  {"name":"Bandeja de salmón con verduras","brand":"Mercadona Listo para Comer","cat":"Plato preparado","kcal100":186,"p100":9.2,"c100":11.7,"f100":13.3,"portionName":"1 bandeja","portionGrams":400},
+  {"name":"Mini de queso","brand":"","cat":"Bocadillo","kcal100":300,"p100":15.5,"c100":29.0,"f100":13.0,"portionName":"1 mini","portionGrams":100},
+  {"name":"Batido proteína (leche, whey y ColaCao)","brand":"","cat":"Bebida","kcal100":92,"p100":10.7,"c100":7.6,"f100":2.1,"portionName":"1 batido","portionGrams":290},
+  {"name":"Pollo al curry con arroz basmati","brand":"Hacendado","cat":"Plato preparado","kcal100":136,"p100":8.2,"c100":14.0,"f100":5.0,"portionName":"1 bandeja","portionGrams":280},
+  {"name":"Arroz de secreto ibérico con setas","brand":"Hacendado","cat":"Plato preparado","kcal100":207,"p100":6.5,"c100":24.5,"f100":8.8,"portionName":"1 bandeja","portionGrams":280},
+  {"name":"Ensalada de marisco","brand":"Mercadona Listo para Comer","cat":"Plato preparado","kcal100":211,"p100":10.2,"c100":23.8,"f100":7.9,"portionName":"1 bol","portionGrams":300},
+  {"name":"Tortilla de patata sin cebolla","brand":"Hacendado","cat":"Plato preparado","kcal100":157,"p100":5.7,"c100":11.0,"f100":9.8,"portionName":"media tortilla","portionGrams":300},
+  {"name":"Lasaña boloñesa","brand":"Hacendado","cat":"Plato preparado","kcal100":143,"p100":7.4,"c100":14.0,"f100":6.1,"portionName":"1 bandeja","portionGrams":350},
+  {"name":"Pizza de jamón y queso","brand":"Hacendado","cat":"Plato preparado","kcal100":224,"p100":14.0,"c100":25.2,"f100":7.5,"portionName":"1 pizza","portionGrams":415},
+  {"name":"Brochetas de pollo yakitori (ultracongeladas)","brand":"Hacendado","cat":"Congelado","kcal100":166,"p100":22.0,"c100":12.0,"f100":3.6,"portionName":"1 brocheta","portionGrams":30},
+  {"name":"Queso fresco batido desnatado 0%","brand":"Hacendado","cat":"Lácteo","kcal100":46,"p100":8.0,"c100":3.5,"f100":0.1,"portionName":"1 vasito","portionGrams":120},
+  {"name":"Yogur griego natural","brand":"Hacendado","cat":"Lácteo","kcal100":129,"p100":3.9,"c100":3.9,"f100":10.8,"portionName":"1 vasito","portionGrams":125},
+  {"name":"Yogur natural +Proteínas 0%","brand":"Hacendado","cat":"Lácteo","kcal100":52,"p100":10.0,"c100":3.1,"f100":0.5,"portionName":"1 vasito","portionGrams":120},
+  {"name":"Pechuga de pavo en lonchas","brand":"Hacendado","cat":"Charcutería","kcal100":89,"p100":19.5,"c100":0.9,"f100":1.3,"portionName":"1 ración","portionGrams":50},
+  {"name":"Jamón cocido en lonchas","brand":"Hacendado","cat":"Charcutería","kcal100":102,"p100":19.0,"c100":0.9,"f100":2.5,"portionName":"2 lonchas","portionGrams":50},
+  {"name":"Atún claro en aceite de girasol","brand":"Hacendado","cat":"Conserva","kcal100":245,"p100":21.0,"c100":0.9,"f100":18.0,"portionName":"1 lata escurrida","portionGrams":60},
+  {"name":"Tortitas de arroz","brand":"Hacendado","cat":"Cereales","kcal100":363,"p100":8.5,"c100":75.0,"f100":2.8,"portionName":"1 ración","portionGrams":30},
+  {"name":"Tortillas de trigo (wraps)","brand":"Hacendado","cat":"Panadería","kcal100":294,"p100":8.4,"c100":50.0,"f100":5.8,"portionName":"1 tortilla","portionGrams":36},
+  {"name":"Pan de molde 100% integral","brand":"Hacendado","cat":"Panadería","kcal100":248,"p100":8.6,"c100":41.4,"f100":3.8,"portionName":"1 rebanada","portionGrams":29},
+  {"name":"Copos de avena sin gluten","brand":"Hacendado","cat":"Cereales","kcal100":370,"p100":14.0,"c100":58.0,"f100":6.5,"portionName":"1 ración","portionGrams":40},
+  {"name":"Crema de cacahuete 100%","brand":"Hacendado","cat":"Despensa","kcal100":618,"p100":30.0,"c100":7.0,"f100":50.0,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa teriyaki","brand":"Hacendado","cat":"Salsa","kcal100":188,"p100":4.5,"c100":41.8,"f100":0.1,"portionName":"1 cucharada","portionGrams":20},
+  {"name":"Pechuga de pollo cruda sin piel","brand":"","cat":"Proteínas","kcal100":110,"p100":23.1,"c100":0,"f100":1.2,"portionName":"1 ración","portionGrams":150},
+  {"name":"Contramuslo de pollo crudo sin piel","brand":"","cat":"Proteínas","kcal100":120,"p100":20.0,"c100":0,"f100":4.0,"portionName":"1 ración","portionGrams":150},
+  {"name":"Pechuga de pavo cruda","brand":"","cat":"Proteínas","kcal100":110,"p100":23.0,"c100":0,"f100":1.5,"portionName":"1 ración","portionGrams":150},
+  {"name":"Ternera magra cruda","brand":"","cat":"Proteínas","kcal100":137,"p100":21.0,"c100":0,"f100":5.5,"portionName":"1 ración","portionGrams":150},
+  {"name":"Lomo de cerdo crudo","brand":"","cat":"Proteínas","kcal100":143,"p100":21.0,"c100":0,"f100":6.0,"portionName":"1 ración","portionGrams":150},
+  {"name":"Salmón crudo","brand":"","cat":"Proteínas","kcal100":208,"p100":20.4,"c100":0,"f100":13.4,"portionName":"1 ración","portionGrams":150},
+  {"name":"Merluza cruda","brand":"","cat":"Proteínas","kcal100":71,"p100":16.9,"c100":0,"f100":0.8,"portionName":"1 ración","portionGrams":175},
+  {"name":"Bacalao crudo","brand":"","cat":"Proteínas","kcal100":82,"p100":17.8,"c100":0,"f100":0.7,"portionName":"1 ración","portionGrams":175},
+  {"name":"Atún en agua escurrido (al natural)","brand":"","cat":"Proteínas","kcal100":110,"p100":24.0,"c100":0,"f100":1.0,"portionName":"1 lata pequeña escurrida","portionGrams":56},
+  {"name":"Atún en aceite escurrido","brand":"","cat":"Proteínas","kcal100":190,"p100":24.5,"c100":0,"f100":10.0,"portionName":"1 lata pequeña escurrida","portionGrams":56},
+  {"name":"Huevo entero","brand":"","cat":"Proteínas","kcal100":143,"p100":12.6,"c100":0.7,"f100":9.5,"portionName":"1 huevo","portionGrams":55},
+  {"name":"Claras de huevo","brand":"","cat":"Proteínas","kcal100":52,"p100":10.9,"c100":0.7,"f100":0.2,"portionName":"3 claras","portionGrams":100},
+  {"name":"Jamón cocido en lonchas","brand":"","cat":"Proteínas","kcal100":120,"p100":18.0,"c100":1.5,"f100":4.5,"portionName":"2 lonchas","portionGrams":40},
+  {"name":"Pechuga de pavo en lonchas","brand":"","cat":"Proteínas","kcal100":105,"p100":20.0,"c100":1.0,"f100":2.0,"portionName":"2 lonchas","portionGrams":40},
+  {"name":"Jamón serrano","brand":"","cat":"Proteínas","kcal100":240,"p100":30.0,"c100":0,"f100":13.0,"portionName":"1 ración","portionGrams":30},
+  {"name":"Queso fresco batido 0%","brand":"","cat":"Proteínas","kcal100":46,"p100":8.0,"c100":3.5,"f100":0.2,"portionName":"1 tarrina","portionGrams":200},
+  {"name":"Queso cottage","brand":"","cat":"Proteínas","kcal100":98,"p100":11.0,"c100":3.4,"f100":4.3,"portionName":"1 ración","portionGrams":100},
+  {"name":"Skyr natural","brand":"","cat":"Proteínas","kcal100":57,"p100":10.0,"c100":4.0,"f100":0.2,"portionName":"1 tarrina","portionGrams":150},
+  {"name":"Yogur griego 0% colado","brand":"","cat":"Proteínas","kcal100":59,"p100":10.2,"c100":3.6,"f100":0.4,"portionName":"1 tarrina","portionGrams":150},
+  {"name":"Yogur natural entero","brand":"","cat":"Proteínas","kcal100":61,"p100":3.5,"c100":4.7,"f100":3.3,"portionName":"1 yogur","portionGrams":125},
+  {"name":"Yogur proteico natural","brand":"","cat":"Proteínas","kcal100":54,"p100":9.5,"c100":3.5,"f100":0.4,"portionName":"1 tarrina","portionGrams":150},
+  {"name":"Leche semidesnatada","brand":"","cat":"Proteínas","kcal100":46,"p100":3.1,"c100":4.8,"f100":1.6,"portionName":"1 vaso","portionGrams":250},
+  {"name":"Leche desnatada","brand":"","cat":"Proteínas","kcal100":35,"p100":3.4,"c100":5.0,"f100":0.1,"portionName":"1 vaso","portionGrams":250},
+  {"name":"Leche entera","brand":"","cat":"Proteínas","kcal100":64,"p100":3.2,"c100":4.7,"f100":3.6,"portionName":"1 vaso","portionGrams":250},
+  {"name":"Proteína whey en polvo","brand":"","cat":"Proteínas","kcal100":380,"p100":75.0,"c100":8.0,"f100":6.0,"portionName":"1 cacito","portionGrams":30},
+  {"name":"Tofu firme","brand":"","cat":"Proteínas","kcal100":76,"p100":8.0,"c100":1.9,"f100":4.8,"portionName":"1 ración","portionGrams":125},
+  {"name":"Gambas cocidas peladas","brand":"","cat":"Proteínas","kcal100":99,"p100":24.0,"c100":0.2,"f100":0.3,"portionName":"1 ración","portionGrams":150},
+  {"name":"Mejillones cocidos sin concha","brand":"","cat":"Proteínas","kcal100":172,"p100":23.8,"c100":7.4,"f100":4.5,"portionName":"1 ración","portionGrams":100},
+  {"name":"Arroz blanco cocido","brand":"","cat":"Hidratos","kcal100":130,"p100":2.7,"c100":28.2,"f100":0.3,"portionName":"1 ración cocido","portionGrams":200},
+  {"name":"Arroz blanco en seco","brand":"","cat":"Hidratos","kcal100":360,"p100":7.0,"c100":79.0,"f100":0.6,"portionName":"1 ración en seco","portionGrams":75},
+  {"name":"Arroz integral cocido","brand":"","cat":"Hidratos","kcal100":123,"p100":2.7,"c100":25.6,"f100":1.0,"portionName":"1 ración cocido","portionGrams":200},
+  {"name":"Pasta cocida","brand":"","cat":"Hidratos","kcal100":158,"p100":5.8,"c100":30.9,"f100":0.9,"portionName":"1 ración cocida","portionGrams":200},
+  {"name":"Pasta en seco","brand":"","cat":"Hidratos","kcal100":371,"p100":13.0,"c100":74.7,"f100":1.5,"portionName":"1 ración en seco","portionGrams":80},
+  {"name":"Patata cruda","brand":"","cat":"Hidratos","kcal100":77,"p100":2.0,"c100":17.5,"f100":0.1,"portionName":"1 patata grande","portionGrams":200},
+  {"name":"Boniato crudo","brand":"","cat":"Hidratos","kcal100":86,"p100":1.6,"c100":20.1,"f100":0.1,"portionName":"1 boniato mediano","portionGrams":200},
+  {"name":"Avena en seco (copos)","brand":"","cat":"Hidratos","kcal100":389,"p100":16.9,"c100":66.3,"f100":6.9,"portionName":"1 ración","portionGrams":40},
+  {"name":"Pan integral","brand":"","cat":"Hidratos","kcal100":247,"p100":13.0,"c100":41.3,"f100":3.4,"portionName":"1 rebanada","portionGrams":40},
+  {"name":"Pan blanco","brand":"","cat":"Hidratos","kcal100":265,"p100":9.0,"c100":49.0,"f100":3.2,"portionName":"1 rebanada","portionGrams":40},
+  {"name":"Pan de molde integral","brand":"","cat":"Hidratos","kcal100":250,"p100":9.5,"c100":42.0,"f100":4.0,"portionName":"2 rebanadas","portionGrams":56},
+  {"name":"Wrap / tortilla de trigo","brand":"","cat":"Hidratos","kcal100":310,"p100":8.0,"c100":52.0,"f100":7.0,"portionName":"1 wrap","portionGrams":60},
+  {"name":"Tortitas de arroz","brand":"","cat":"Hidratos","kcal100":390,"p100":7.0,"c100":82.0,"f100":3.0,"portionName":"1 tortita","portionGrams":9},
+  {"name":"Cereales de desayuno tipo corn flakes","brand":"","cat":"Hidratos","kcal100":360,"p100":7.0,"c100":84.0,"f100":1.0,"portionName":"1 ración","portionGrams":30},
+  {"name":"Quinoa cocida","brand":"","cat":"Hidratos","kcal100":120,"p100":4.4,"c100":21.3,"f100":1.9,"portionName":"1 ración cocida","portionGrams":180},
+  {"name":"Cuscús cocido","brand":"","cat":"Hidratos","kcal100":112,"p100":3.8,"c100":23.2,"f100":0.2,"portionName":"1 ración cocido","portionGrams":180},
+  {"name":"Lentejas cocidas","brand":"","cat":"Hidratos","kcal100":116,"p100":9.0,"c100":20.1,"f100":0.4,"portionName":"1 ración cocidas","portionGrams":200},
+  {"name":"Garbanzos cocidos","brand":"","cat":"Hidratos","kcal100":164,"p100":8.9,"c100":27.4,"f100":2.6,"portionName":"1 ración cocidos","portionGrams":200},
+  {"name":"Maíz dulce en lata escurrido","brand":"","cat":"Hidratos","kcal100":85,"p100":2.7,"c100":17.0,"f100":1.2,"portionName":"1 lata pequeña escurrida","portionGrams":140},
+  {"name":"Plátano","brand":"","cat":"Hidratos","kcal100":89,"p100":1.1,"c100":22.8,"f100":0.3,"portionName":"1 plátano sin piel","portionGrams":120},
+  {"name":"Manzana","brand":"","cat":"Hidratos","kcal100":52,"p100":0.3,"c100":13.8,"f100":0.2,"portionName":"1 manzana","portionGrams":180},
+  {"name":"Naranja","brand":"","cat":"Hidratos","kcal100":47,"p100":0.9,"c100":11.8,"f100":0.1,"portionName":"1 naranja sin piel","portionGrams":150},
+  {"name":"Fresas","brand":"","cat":"Hidratos","kcal100":32,"p100":0.7,"c100":7.7,"f100":0.3,"portionName":"1 ración","portionGrams":150},
+  {"name":"Arándanos","brand":"","cat":"Hidratos","kcal100":57,"p100":0.7,"c100":14.5,"f100":0.3,"portionName":"1 ración","portionGrams":100},
+  {"name":"Uvas","brand":"","cat":"Hidratos","kcal100":69,"p100":0.7,"c100":18.1,"f100":0.2,"portionName":"1 racimo pequeño","portionGrams":150},
+  {"name":"Sandía","brand":"","cat":"Hidratos","kcal100":30,"p100":0.6,"c100":7.6,"f100":0.2,"portionName":"1 ración","portionGrams":200},
+  {"name":"Dátiles secos","brand":"","cat":"Hidratos","kcal100":280,"p100":2.0,"c100":75.0,"f100":0.2,"portionName":"2 dátiles","portionGrams":40},
+  {"name":"Miel","brand":"","cat":"Hidratos","kcal100":304,"p100":0.3,"c100":82.4,"f100":0,"portionName":"1 cucharada","portionGrams":20},
+  {"name":"Azúcar blanco","brand":"","cat":"Hidratos","kcal100":400,"p100":0,"c100":100.0,"f100":0,"portionName":"1 cucharadita","portionGrams":5},
+  {"name":"Cacao azucarado en polvo (tipo ColaCao)","brand":"","cat":"Hidratos","kcal100":377,"p100":6.6,"c100":78.0,"f100":2.5,"portionName":"1 ración","portionGrams":14},
+  {"name":"Mermelada","brand":"","cat":"Hidratos","kcal100":250,"p100":0.4,"c100":63.0,"f100":0.1,"portionName":"1 cucharada","portionGrams":20},
+  {"name":"Aceite de oliva","brand":"","cat":"Grasas/extras","kcal100":884,"p100":0,"c100":0,"f100":100.0,"portionName":"1 cucharada","portionGrams":10},
+  {"name":"Aguacate","brand":"","cat":"Grasas/extras","kcal100":160,"p100":2.0,"c100":8.5,"f100":14.7,"portionName":"1/2 aguacate","portionGrams":70},
+  {"name":"Nueces peladas","brand":"","cat":"Grasas/extras","kcal100":654,"p100":15.2,"c100":13.7,"f100":65.2,"portionName":"1 puñado","portionGrams":30},
+  {"name":"Almendras peladas","brand":"","cat":"Grasas/extras","kcal100":579,"p100":21.2,"c100":21.6,"f100":49.9,"portionName":"1 puñado","portionGrams":30},
+  {"name":"Cacahuetes tostados sin sal","brand":"","cat":"Grasas/extras","kcal100":567,"p100":25.8,"c100":16.1,"f100":49.2,"portionName":"1 puñado","portionGrams":30},
+  {"name":"Crema de cacahuete","brand":"","cat":"Grasas/extras","kcal100":588,"p100":25.0,"c100":20.0,"f100":50.0,"portionName":"1 cucharada","portionGrams":20},
+  {"name":"Queso curado","brand":"","cat":"Grasas/extras","kcal100":445,"p100":26.0,"c100":0.5,"f100":37.0,"portionName":"1 ración","portionGrams":30},
+  {"name":"Queso en lonchas fundido (tipo tranchetes)","brand":"","cat":"Grasas/extras","kcal100":285,"p100":14.0,"c100":4.5,"f100":23.0,"portionName":"1 loncha","portionGrams":20},
+  {"name":"Mozzarella fresca","brand":"","cat":"Grasas/extras","kcal100":280,"p100":18.0,"c100":3.1,"f100":22.0,"portionName":"1 bola","portionGrams":125},
+  {"name":"Mantequilla","brand":"","cat":"Grasas/extras","kcal100":717,"p100":0.9,"c100":0.1,"f100":81.0,"portionName":"1 ración","portionGrams":10},
+  {"name":"Mayonesa","brand":"","cat":"Grasas/extras","kcal100":680,"p100":1.0,"c100":1.0,"f100":75.0,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Kétchup","brand":"","cat":"Grasas/extras","kcal100":112,"p100":1.3,"c100":27.4,"f100":0.1,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Chocolate negro 85%","brand":"","cat":"Grasas/extras","kcal100":590,"p100":11.0,"c100":20.0,"f100":50.0,"portionName":"2 onzas","portionGrams":20},
+  {"name":"Brócoli crudo","brand":"","cat":"Verduras","kcal100":34,"p100":2.8,"c100":6.6,"f100":0.4,"portionName":"1 ración","portionGrams":200},
+  {"name":"Coliflor cruda","brand":"","cat":"Verduras","kcal100":25,"p100":1.9,"c100":5.0,"f100":0.3,"portionName":"1 ración","portionGrams":200},
+  {"name":"Judías verdes crudas","brand":"","cat":"Verduras","kcal100":31,"p100":1.8,"c100":7.0,"f100":0.2,"portionName":"1 ración","portionGrams":200},
+  {"name":"Zanahoria cruda","brand":"","cat":"Verduras","kcal100":41,"p100":0.9,"c100":9.6,"f100":0.2,"portionName":"1 zanahoria","portionGrams":80},
+  {"name":"Calabacín crudo","brand":"","cat":"Verduras","kcal100":17,"p100":1.2,"c100":3.1,"f100":0.3,"portionName":"1 ración","portionGrams":200},
+  {"name":"Pimiento rojo crudo","brand":"","cat":"Verduras","kcal100":31,"p100":1.0,"c100":6.0,"f100":0.3,"portionName":"1 pimiento","portionGrams":150},
+  {"name":"Tomate crudo","brand":"","cat":"Verduras","kcal100":18,"p100":0.9,"c100":3.9,"f100":0.2,"portionName":"1 tomate","portionGrams":150},
+  {"name":"Lechuga","brand":"","cat":"Verduras","kcal100":15,"p100":1.4,"c100":2.9,"f100":0.2,"portionName":"1 ración de ensalada","portionGrams":80},
+  {"name":"Espinacas crudas","brand":"","cat":"Verduras","kcal100":23,"p100":2.9,"c100":3.6,"f100":0.4,"portionName":"1 ración","portionGrams":100},
+  {"name":"Champiñones crudos","brand":"","cat":"Verduras","kcal100":22,"p100":3.1,"c100":3.3,"f100":0.3,"portionName":"1 ración","portionGrams":100},
+  {"name":"Cebolla cruda","brand":"","cat":"Verduras","kcal100":40,"p100":1.1,"c100":9.3,"f100":0.1,"portionName":"1 cebolla","portionGrams":100},
+  {"name":"Pepino crudo","brand":"","cat":"Verduras","kcal100":15,"p100":0.7,"c100":3.6,"f100":0.1,"portionName":"1/2 pepino","portionGrams":100},
+  {"name":"Guisantes cocidos","brand":"","cat":"Verduras","kcal100":84,"p100":5.4,"c100":15.6,"f100":0.2,"portionName":"1 ración cocidos","portionGrams":150}
+];
+/* búsqueda sin tildes y por palabras: «platano» encuentra «Plátano» y
+   «pollo teriyaki» exige las dos palabras en nombre o marca */
+function normFood(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function foodMatch(f,q){
+  var words=normFood(q).split(/[^a-z0-9]+/).filter(function(w){return w.length>0;});
+  if(!words.length)return false;
+  var hay=normFood((f.name||'')+' '+(f.brand||''));
+  return words.every(function(w){return hay.indexOf(w)>=0;});
+}
+function foodKey(f){return normFood(f.name)+'|'+normFood(f.brand||'');}
+function baseFoods(q,excludeKeys){
+  var out=[];
+  for(var i=0;i<FOOD_BASE.length&&out.length<12;i++){
+    var f=FOOD_BASE[i];
+    if(excludeKeys&&excludeKeys[foodKey(f)])continue;
+    if(!foodMatch(f,q))continue;
+    out.push({name:f.name,brand:f.brand||'',cat:f.cat||'',barcode:null,
+      kcal100:f.kcal100,p100:f.p100,c100:f.c100,f100:f.f100,
+      portionName:f.portionName||null,portionGrams:f.portionGrams||null,
+      saved:false,lastGrams:null,base:true,baseIdx:i});
+  }
+  return out;
+}
+/* la porción de la base ya trae su cantidad («1 bandeja»); la de Open
+   Food Facts a veces no («vasito»): se pinta sin duplicar el «1» */
+function portionLabel(f){var n=f.portionName||'ración';return /^\d/.test(n)?n:'1 '+n;}
+function portionShort(name){return String(name||'ración').replace(/^1\s+/,'');}
 var foodOff=0,foodSlot=null,foodManual=false,foodMsg='',foodErr='',foodHabOpen=false,foodPortOpen=false,habDelArm='',foodEdit=null,mealBuild=null;
 var fmManualMode='per100',fmManualVals={name:'',grams:'100',kcal:'',p:'',c:'',f:''};
 function foodTargets(){var n=(state.plan&&state.plan.nut)||{};return{kcal:+n.kcal||2800,p:+n.p||145,c:+n.c||0,f:+n.f||0};}
@@ -2994,7 +3143,7 @@ function fePort(){
     if(d.portionGrams){
       var cnt=Math.round(g/d.portionGrams*2)/2;
       if(cnt>=.5&&Math.abs(cnt*d.portionGrams-g)<1)
-        return fmt1(cnt)+' × '+(d.portionName||'ración')+' ('+fmt1(g)+' g)';
+        return fmt1(cnt)+' × '+portionShort(d.portionName)+' ('+fmt1(g)+' g)';
     }
     return fmt1(g)+' g';
   }
@@ -3478,22 +3627,32 @@ function renderFoodKeep(){
   var y=window.scrollY||0;renderFood();window.scrollTo(0,y);
 }
 function mcAddListHtml(){
-  var b=mealBuild,q=(b.filter||'').trim().toLowerCase();
+  var b=mealBuild,q=(b.filter||'').trim();
   var pool=habituales().map(function(f,i){return{f:f,i:i};})
     .filter(function(x){return !x.f.created;})
-    .filter(function(x){return !q||x.f.name.toLowerCase().indexOf(q)>=0||
-      (x.f.brand||'').toLowerCase().indexOf(q)>=0;});
-  if(!pool.length)return '<p class="note">'+(q?'Ningún habitual coincide con «'+esc(b.filter.trim())+'».':'Todavía no tienes habituales: añade el primer ingrediente a mano, abajo, y quedará guardado para la próxima vez.')+'</p>';
-  var shown=pool.slice(0,10);
-  var h=shown.map(function(x){
-    var f=x.f,g=f.lastGrams||f.portionGrams||100;
+    .filter(function(x){return !q||foodMatch(x.f,q);});
+  var habKeys={};habituales().forEach(function(f){habKeys[foodKey(f)]=1;});
+  var basePool=q?baseFoods(q,habKeys).slice(0,8):[];
+  if(!pool.length&&!basePool.length)return '<p class="note">'+(q?'Nada coincide con «'+esc(q)+'» en tus habituales ni en la base de Orden. Añádelo a mano, abajo.':'Todavía no tienes habituales: escribe arriba para buscar en la base de Orden —leche, proteína, ColaCao— o añade el primer ingrediente a mano, abajo.')+'</p>';
+  var shown=pool.slice(0,q?6:10);
+  var row=function(f,attr,det){
     var ya=b.ingredients.some(function(i){
       return (i.barcode&&f.barcode&&i.barcode===f.barcode)||
         (i.name.toLowerCase()===f.name.toLowerCase()&&(i.brand||'')===(f.brand||''));});
     return '<div class="fhabrow"><span class="favatar" aria-hidden="true">'+esc((f.name||'?').trim().charAt(0))+'</span>'+
       '<span class="fhabmain"><span class="fhabname">'+esc(f.name)+'</span>'+
-      '<span class="fhabdet">'+(f.brand?esc(f.brand)+' · ':'')+Math.round(f.kcal100)+' kcal/100 g · tu ración '+fmt1(g)+' g</span></span>'+
-      '<button type="button" class="fhabadd" data-mc-add="'+x.i+'" aria-label="'+(ya?'Añadir más ':'Añadir ')+esc(f.name)+' como ingrediente">'+(ya?'Añadido ✓':'＋ Añadir')+'</button></div>';
+      '<span class="fhabdet">'+det+'</span></span>'+
+      '<button type="button" class="fhabadd" '+attr+' aria-label="'+(ya?'Añadir más ':'Añadir ')+esc(f.name)+' como ingrediente">'+(ya?'Añadido ✓':'＋ Añadir')+'</button></div>';
+  };
+  var h=shown.map(function(x){
+    var f=x.f,g=f.lastGrams||f.portionGrams||100;
+    return row(f,'data-mc-add="'+x.i+'"',
+      (f.brand?esc(f.brand)+' · ':'')+Math.round(f.kcal100)+' kcal/100 g · tu ración '+fmt1(g)+' g');
+  }).join('');
+  h+=basePool.map(function(f){
+    return row(f,'data-mc-addbase="'+f.baseIdx+'"',
+      (f.brand?esc(f.brand)+' · ':'')+'base de Orden · '+Math.round(f.kcal100)+' kcal/100 g'+
+      (f.portionGrams?' · '+esc(portionLabel(f))+' = '+fmt1(f.portionGrams)+' g':''));
   }).join('');
   if(pool.length>shown.length)h+='<p class="note">Y '+(pool.length-shown.length)+' habituales más: escribe arriba para buscar el tuyo.</p>';
   return h;
@@ -3520,12 +3679,12 @@ function mealBuildHtml(){
   if(b.msg)h+='<p class="addmsg" aria-live="polite">✓ '+esc(b.msg)+'</p>';
   h+='<div class="fcalc"><span class="fcalch">Total de la comida</span><p class="fcalct" id="mc-total"></p>'+
     '<span class="note" id="mc-break"></span></div>';
-  h+='<span class="eyebrow">Añadir de tus habituales</span>'+
-    '<label>Buscar en tus habituales<input id="mc-filter" aria-label="Buscar en tus habituales" placeholder="Leche, proteína, ColaCao…" value="'+esc(b.filter)+'"></label>'+
+  h+='<span class="eyebrow">Añadir ingrediente</span>'+
+    '<label>Buscar en tus habituales y en la base<input id="mc-filter" aria-label="Buscar ingrediente en tus habituales y en la base de Orden" placeholder="Leche, proteína, ColaCao…" value="'+esc(b.filter)+'"></label>'+
     '<div class="mcaddlist" id="mc-addlist">'+mcAddListHtml()+'</div>';
   var m=b.manual;
   h+='<div class="mcmanual"><b>Ingrediente a mano</b>'+
-    '<p class="note">Si no está en tus habituales, copia los valores por 100 g de la etiqueta. Quedará guardado en habituales para la próxima vez.</p>'+
+    '<p class="note">Si no está en tus habituales ni en la base, copia los valores por 100 g de la etiqueta. Quedará guardado en habituales para la próxima vez.</p>'+
     '<label>Qué es<input id="mcm-name" aria-label="Qué es el ingrediente" placeholder="ColaCao, leche, proteína…" value="'+esc(m.name)+'"></label>'+
     '<div class="fgrid2"><label>Gramos que lleva<input id="mcm-grams" aria-label="Gramos que lleva" inputmode="decimal" value="'+esc(m.grams)+'"></label>'+
     '<label>Kcal /100g<input id="mcm-kcal" aria-label="Kcal por 100 gramos" inputmode="decimal" value="'+esc(m.kcal)+'"></label></div>'+
@@ -3573,8 +3732,8 @@ function mcFail(msg){
   else renderFoodKeep();
 }
 function bindMcAdd(box){
-  box.querySelectorAll('[data-mc-add]').forEach(function(btn){btn.onclick=function(){
-    var f=habituales()[+btn.dataset.mcAdd];if(!f||f.created)return;
+  var add=function(f){
+    if(!f||f.created)return;
     var g=Math.round((f.lastGrams||f.portionGrams||100)*10)/10;
     var idx=-1;
     mealBuild.ingredients.forEach(function(i,j){
@@ -3590,7 +3749,14 @@ function bindMcAdd(box){
       mealBuild.msg='Añadido: '+f.name+' ('+fmt1(g)+' g). Ajusta los gramos arriba si lleva otra cantidad.';
     }
     mealBuild.err='';renderFoodKeep();
-  };});
+  };
+  box.querySelectorAll('[data-mc-add]').forEach(function(btn){btn.onclick=function(){
+    add(habituales()[+btn.dataset.mcAdd]);};});
+  box.querySelectorAll('[data-mc-addbase]').forEach(function(btn){btn.onclick=function(){
+    var f=FOOD_BASE[+btn.dataset.mcAddbase];if(!f)return;
+    add({name:f.name,brand:f.brand||'',barcode:null,kcal100:f.kcal100,p100:f.p100,
+      c100:f.c100,f100:f.f100,portionName:f.portionName||null,
+      portionGrams:f.portionGrams||null,lastGrams:null});};});
 }
 function bindMealBuild(box,day){
   var b=mealBuild;if(!b)return;
@@ -3696,8 +3862,10 @@ function saveMealBuild(apuntar,day){
 /* ---------- apuntar a mano: escáner y base de alimentos ----------
    Solo dentro de la entrada manual. Cámara con ZXing (Safari no trae
    lector de códigos), foto al código y código a mano de reserva.
-   Base pública Open Food Facts consultada desde el navegador del
-   cliente, Hacendado primero, igual que en la app de conteo de Albert.
+   Buscador por nombre en este orden: habituales del cliente, base
+   propia precargada (FOOD_BASE, instantánea y sin conexión) y base
+   pública Open Food Facts consultada desde el navegador del cliente,
+   Hacendado primero, igual que en la app de conteo de Albert.
    Cada cliente acumula sus habituales en su móvil (state.foods). */
 var fmMode='menu',fmPick=null,fmGrams=100,fmCount=1,fmQuery='',fmResults=null,
     fmMsg2='',fmCodeVal='',fmCreateCode='',fmCreateMsg='',fmDay=null,fmQrText='',
@@ -3784,10 +3952,10 @@ function hitHtml(f,i){
       '<span class="hkcal">'+ct.kcal.toLocaleString('es-ES')+' kcal<span> en total</span></span></button>';
   }
   var det=(f.brand?esc(f.brand)+' · ':'')+'P '+fmt1(f.p100)+' · C '+fmt1(f.c100)+' · G '+fmt1(f.f100)+
-    (f.portionGrams?' · 1 '+esc(f.portionName||'ración')+' = '+fmt1(f.portionGrams)+' g ('+Math.round(f.kcal100*f.portionGrams/100)+' kcal)':'')+
+    (f.portionGrams?' · '+esc(portionLabel(f))+' = '+fmt1(f.portionGrams)+' g ('+Math.round(f.kcal100*f.portionGrams/100)+' kcal)':'')+
     (f.saved?' · guardado':'');
   return '<button type="button" class="fhit" data-hit="'+i+'"><span class="favatar" aria-hidden="true">'+esc((f.name||'?').trim().charAt(0))+'</span><span class="hmain">'+
-    (isHac(f)?'<span class="fbadge">HACENDADO</span>':'')+
+    (isHac(f)?'<span class="fbadge">HACENDADO</span>':'')+(f.base?'<span class="fbadge base">BASE</span>':'')+
     '<span class="hname">'+esc(f.name)+'</span><span class="hdet">'+det+'</span></span>'+
     '<span class="hkcal">'+Math.round(f.kcal100)+' kcal<span>/100g</span></span></button>';
 }
@@ -3795,7 +3963,7 @@ function resultsHtml(){
   var q=fmQuery.trim();
   if(q.length<2){
     fmResults=[];
-    return '<p class="note">Busca por nombre o escanea el código de barras o el QR: los productos Hacendado de Mercadona salen primero. Lo que apuntes quedará en <b>Comidas habituales</b>, arriba.</p>';
+    return '<p class="note">Busca por nombre o escanea el código de barras o el QR. Primero salen tus habituales y la base de Orden ('+FOOD_BASE.length+' alimentos, también sin conexión); después, Open Food Facts con Hacendado primero. Los valores son aproximados: manda la etiqueta del envase. Lo que apuntes quedará en <b>Comidas habituales</b>, arriba.</p>';
   }
   if(fmResults===null)return '<p class="note">Buscando…</p>';
   if(!fmResults.length)return '<p class="note">Sin resultados. Prueba con otro nombre, escanea el código o apúntalo a mano abajo.</p>';
@@ -3819,9 +3987,14 @@ function refreshResults(){
 function fmSay(txt){fmMsg2=txt;var m=document.getElementById('fm-msg');if(m)m.textContent=txt;}
 function searchFoods(q){
   var tok=++fmSearchTok;
-  var ql=q.toLowerCase();
-  var local=habituales().filter(function(f){
-    return f.name.toLowerCase().indexOf(ql)>=0||(f.brand||'').toLowerCase().indexOf(ql)>=0;}).slice(0,8);
+  /* habituales y base propia salen al instante, sin conexión;
+     Open Food Facts se consulta después, con una pequeña espera
+     para no lanzar una petición por cada tecla */
+  var local=habituales().filter(function(f){return foodMatch(f,q);}).slice(0,8);
+  var habKeys={};local.forEach(function(f){habKeys[foodKey(f)]=1;});
+  var first=local.concat(baseFoods(q,habKeys));
+  if(first.length){fmResults=first;refreshResults();fmSay('Buscando también en Open Food Facts…');}
+  else{fmResults=null;refreshResults();}
   var fetchSearch=function(query,retry){
     return fetch('https://search.openfoodfacts.org/search?q='+encodeURIComponent(query)+'&page_size=30')
       .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();})
@@ -3836,23 +4009,36 @@ function searchFoods(q){
         return data;
       });
   };
-  fetchSearch(q,true)
-    .then(function(data){
-      if(tok!==fmSearchTok)return;
-      var seen={};
-      local.forEach(function(f){seen[f.barcode||f.name.toLowerCase()]=1;});
-      var off=(data.hits||[]).map(offFood).filter(function(f){return f!==null;})
-        .filter(function(f){var k=f.barcode||f.name.toLowerCase();
-          if(seen[k])return false;seen[k]=1;return true;})
-        .sort(function(a,b){return Number(isHac(b))-Number(isHac(a));});
-      fmResults=local.concat(off.slice(0,20));
-      fmSay('');refreshResults();
-    })
-    .catch(function(){
-      if(tok!==fmSearchTok)return;
-      fmResults=local;refreshResults();
-      fmSay('No se pudo consultar la base de alimentos. Revisa la conexión o apúntalo a mano abajo.');
-    });
+  clearTimeout(fmDeb);
+  fmDeb=setTimeout(function(){
+    fetchSearch(q,true)
+      .then(function(data){
+        if(tok!==fmSearchTok)return;
+        /* sin duplicar lo que ya salió de habituales o de la base,
+           ni repetidos dentro de Open Food Facts */
+        var seenNames={},seenCodes={};
+        first.forEach(function(f){
+          seenNames[normFood(f.name)]=1;
+          if(f.barcode)seenCodes[f.barcode]=1;});
+        var off=(data.hits||[]).map(offFood).filter(function(f){return f!==null;})
+          .filter(function(f){
+            if(seenNames[normFood(f.name)])return false;
+            if(f.barcode&&seenCodes[f.barcode])return false;
+            seenNames[normFood(f.name)]=1;
+            if(f.barcode)seenCodes[f.barcode]=1;
+            return true;})
+          .sort(function(a,b){return Number(isHac(b))-Number(isHac(a));});
+        fmResults=first.concat(off.slice(0,20));
+        fmSay('');refreshResults();
+      })
+      .catch(function(){
+        if(tok!==fmSearchTok)return;
+        fmResults=first;refreshResults();
+        fmSay(first.length
+          ?'Sin conexión con Open Food Facts: te muestro tus habituales y la base de Orden.'
+          :'No se pudo consultar la base de alimentos. Revisa la conexión o apúntalo a mano abajo.');
+      });
+  },350);
 }
 function pickFood(f){
   fmPick=f;
@@ -4154,7 +4340,7 @@ function renderFmTop(){
       '<div class="pdet">'+(f.brand?esc(f.brand)+' · ':'')+Math.round(f.kcal100)+' kcal · P '+fmt1(f.p100)+
       ' · C '+fmt1(f.c100)+' · G '+fmt1(f.f100)+' por 100 g</div></div>'+
       (f.portionGrams?'<div class="fstep"><button type="button" id="fm-minus" aria-label="Media ración menos">−</button>'+
-        '<span class="cnt" id="fm-cnt">'+fmt1(fmCount)+'</span><span>× '+esc(f.portionName||'ración')+
+        '<span class="cnt" id="fm-cnt">'+fmt1(fmCount)+'</span><span>× '+esc(portionShort(f.portionName))+
         ' ('+fmt1(f.portionGrams)+' g)</span>'+
         '<button type="button" id="fm-plus" aria-label="Media ración más">+</button></div>':'')+
       '<div class="fgrams"><label>Gramos que comes<input id="fm-grams" aria-label="Gramos que comes" inputmode="decimal" value="'+fmGrams+'"></label>'+
@@ -4188,7 +4374,7 @@ function renderFmTop(){
       grams=Math.round(grams*10)/10;
       var t=pickTotals(grams);
       var port=(f.portionGrams&&Math.abs(grams-fmCount*f.portionGrams)<1)
-        ?fmt1(fmCount)+' × '+(f.portionName||'ración')+' ('+fmt1(grams)+' g)'
+        ?fmt1(fmCount)+' × '+portionShort(f.portionName)+' ('+fmt1(grams)+' g)'
         :fmt1(grams)+' g';
       var name=f.name+((f.brand&&f.name.toLowerCase().indexOf(f.brand.toLowerCase())<0)?' · '+f.brand:'');
       saveHabitual(f,grams);
@@ -4269,10 +4455,9 @@ function renderFmTop(){
   var q=top.querySelector('#fm-q');
   q.oninput=function(){
     fmQuery=q.value;
-    clearTimeout(fmDeb);
-    if(fmQuery.trim().length<2){fmResults=null;refreshResults();return;}
-    fmResults=null;refreshResults();
-    fmDeb=setTimeout(function(){searchFoods(fmQuery.trim());},400);
+    if(fmQuery.trim().length<2){
+      fmSearchTok++;clearTimeout(fmDeb);fmResults=null;fmSay('');refreshResults();return;}
+    searchFoods(fmQuery.trim());
   };
   var code=top.querySelector('#fm-code');
   code.oninput=function(){fmCodeVal=code.value;};
