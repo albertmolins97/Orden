@@ -2932,14 +2932,18 @@ var FOOD_EQ=[
   ['Hidratos','300 g arroz cocido = 260 g pasta cocida = 500 g patata = 450 g boniato = 155 g pan integral.'],
   ['Grasas','10 g aceite de oliva = 15 g nueces o almendras = 50 g aguacate.']
 ];
-/* Base propia precargada de Orden: 110 alimentos con valores por 100 g,
+/* Base propia precargada de Orden: 132 alimentos con valores por 100 g,
    para todos los clientes y sin conexión. Procedencia: productos
    Hacendado y platos de Mercadona Listo para Comer desde etiquetas y
    Open Food Facts; alimentos genéricos con valores estándar
    BEDCA/USDA y etiquetas típicas en España. Son valores aproximados:
    si la etiqueta del envase dice otra cosa, manda la etiqueta.
    Complementa a los habituales de cada cliente y a Open Food Facts,
-   que se sigue consultando después en el buscador. */
+   que se sigue consultando después en el buscador. Ampliada con
+   preparaciones de huevo (BEDCA/USDA) y salsas de bote habituales en
+   España (etiquetas Hacendado y otras marcas vía Open Food Facts;
+   andaluza tipo Heinz/andalouse y marroquina tipo kebab Nawhal's,
+   al no constar versión Hacendado localizada). */
 var FOOD_BASE=[
   {"name":"Noodles teriyaki con cerdo y gambón","brand":"Hacendado","cat":"Plato preparado","kcal100":166,"p100":8.6,"c100":22.0,"f100":5.1,"portionName":"1 bandeja","portionGrams":280},
   {"name":"Noodles yakisoba con carne y verduras","brand":"Hacendado","cat":"Plato preparado","kcal100":190,"p100":5.7,"c100":26.0,"f100":7.2,"portionName":"1 bandeja","portionGrams":300},
@@ -2966,6 +2970,23 @@ var FOOD_BASE=[
   {"name":"Copos de avena sin gluten","brand":"Hacendado","cat":"Cereales","kcal100":370,"p100":14.0,"c100":58.0,"f100":6.5,"portionName":"1 ración","portionGrams":40},
   {"name":"Crema de cacahuete 100%","brand":"Hacendado","cat":"Despensa","kcal100":618,"p100":30.0,"c100":7.0,"f100":50.0,"portionName":"1 cucharada","portionGrams":15},
   {"name":"Salsa teriyaki","brand":"Hacendado","cat":"Salsa","kcal100":188,"p100":4.5,"c100":41.8,"f100":0.1,"portionName":"1 cucharada","portionGrams":20},
+  {"name":"Salsa andaluza","brand":"tipo andalouse","cat":"Salsa","kcal100":544,"p100":1.7,"c100":7.5,"f100":56.2,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa marroquina (marroquí, tipo kebab)","brand":"tipo kebab","cat":"Salsa","kcal100":424,"p100":1.2,"c100":11.0,"f100":42.0,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Alioli con perejil","brand":"Hacendado","cat":"Salsa","kcal100":685,"p100":0.6,"c100":1.2,"f100":75.0,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Mostaza clásica","brand":"Hacendado","cat":"Salsa","kcal100":75,"p100":3.8,"c100":2.3,"f100":5.3,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa barbacoa","brand":"Hacendado","cat":"Salsa","kcal100":150,"p100":1.2,"c100":35.5,"f100":0.1,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa brava picante (bote)","brand":"Hacendado","cat":"Salsa","kcal100":94,"p100":1.4,"c100":15.4,"f100":2.5,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa rosa / cóctel (bote)","brand":"","cat":"Salsa","kcal100":425,"p100":1.0,"c100":10.4,"f100":43.0,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa de yogur (bote)","brand":"Hacendado","cat":"Salsa","kcal100":257,"p100":0.8,"c100":8.7,"f100":23.9,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa de soja","brand":"Hacendado","cat":"Salsa","kcal100":66,"p100":7.3,"c100":6.3,"f100":0,"portionName":"1 cucharada","portionGrams":10},
+  {"name":"Pesto de albahaca (bote)","brand":"Hacendado","cat":"Salsa","kcal100":570,"p100":5.9,"c100":7.7,"f100":57.0,"portionName":"1 ración","portionGrams":50},
+  {"name":"Salsa carbonara (bote)","brand":"","cat":"Salsa","kcal100":128,"p100":2.8,"c100":4.4,"f100":11.0,"portionName":"1 ración","portionGrams":50},
+  {"name":"Salsa boloñesa (bote, con carne)","brand":"","cat":"Salsa","kcal100":108,"p100":3.9,"c100":10.0,"f100":5.7,"portionName":"1 ración","portionGrams":50},
+  {"name":"Tomate frito","brand":"Hacendado","cat":"Salsa","kcal100":77,"p100":1.5,"c100":9.5,"f100":3.5,"portionName":"1 ración","portionGrams":50},
+  {"name":"Guacamole (envasado)","brand":"Hacendado","cat":"Salsa","kcal100":149,"p100":1.9,"c100":2.0,"f100":13.7,"portionName":"1 ración","portionGrams":50},
+  {"name":"Hummus clásico","brand":"Hacendado","cat":"Salsa","kcal100":311,"p100":6.0,"c100":11.1,"f100":25.8,"portionName":"1 ración","portionGrams":50},
+  {"name":"Salsa césar (bote)","brand":"Hacendado","cat":"Salsa","kcal100":342,"p100":2.3,"c100":13.5,"f100":31.0,"portionName":"1 cucharada","portionGrams":15},
+  {"name":"Salsa burger / hamburguesa","brand":"Hacendado","cat":"Salsa","kcal100":340,"p100":1.5,"c100":11.5,"f100":31.6,"portionName":"1 cucharada","portionGrams":15},
   {"name":"Pechuga de pollo cruda sin piel","brand":"","cat":"Proteínas","kcal100":110,"p100":23.1,"c100":0,"f100":1.2,"portionName":"1 ración","portionGrams":150},
   {"name":"Contramuslo de pollo crudo sin piel","brand":"","cat":"Proteínas","kcal100":120,"p100":20.0,"c100":0,"f100":4.0,"portionName":"1 ración","portionGrams":150},
   {"name":"Pechuga de pavo cruda","brand":"","cat":"Proteínas","kcal100":110,"p100":23.0,"c100":0,"f100":1.5,"portionName":"1 ración","portionGrams":150},
@@ -2978,6 +2999,11 @@ var FOOD_BASE=[
   {"name":"Atún en aceite escurrido","brand":"","cat":"Proteínas","kcal100":190,"p100":24.5,"c100":0,"f100":10.0,"portionName":"1 lata pequeña escurrida","portionGrams":56},
   {"name":"Huevo entero","brand":"","cat":"Proteínas","kcal100":143,"p100":12.6,"c100":0.7,"f100":9.5,"portionName":"1 huevo","portionGrams":55},
   {"name":"Claras de huevo","brand":"","cat":"Proteínas","kcal100":52,"p100":10.9,"c100":0.7,"f100":0.2,"portionName":"3 claras","portionGrams":100},
+  {"name":"Huevo frito con poco aceite","brand":"","cat":"Proteínas","kcal100":185,"p100":13.4,"c100":0.3,"f100":14.6,"portionName":"1 huevo","portionGrams":55},
+  {"name":"Huevo cocido/duro","brand":"","cat":"Proteínas","kcal100":145,"p100":12.5,"c100":0.3,"f100":10.5,"portionName":"1 huevo","portionGrams":55},
+  {"name":"Huevo revuelto","brand":"","cat":"Proteínas","kcal100":149,"p100":10.0,"c100":1.6,"f100":11.0,"portionName":"1 huevo","portionGrams":55},
+  {"name":"Tortilla francesa","brand":"","cat":"Proteínas","kcal100":170,"p100":14.6,"c100":0.4,"f100":12.3,"portionName":"1 tortilla","portionGrams":110},
+  {"name":"Tortilla de patata casera con cebolla","brand":"","cat":"Plato preparado","kcal100":158,"p100":5.2,"c100":11.2,"f100":10.1,"portionName":"1 ración","portionGrams":150},
   {"name":"Jamón cocido en lonchas","brand":"","cat":"Proteínas","kcal100":120,"p100":18.0,"c100":1.5,"f100":4.5,"portionName":"2 lonchas","portionGrams":40},
   {"name":"Pechuga de pavo en lonchas","brand":"","cat":"Proteínas","kcal100":105,"p100":20.0,"c100":1.0,"f100":2.0,"portionName":"2 lonchas","portionGrams":40},
   {"name":"Jamón serrano","brand":"","cat":"Proteínas","kcal100":240,"p100":30.0,"c100":0,"f100":13.0,"portionName":"1 ración","portionGrams":30},
