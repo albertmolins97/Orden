@@ -3896,7 +3896,8 @@ function saveMealBuild(apuntar,day){
 var fmMode='menu',fmPick=null,fmGrams=100,fmCount=1,fmQuery='',fmResults=null,
     fmMsg2='',fmCodeVal='',fmCreateCode='',fmCreateMsg='',fmDay=null,fmQrText='',
     fmReader=null,fmFound=false,fmKeepScan=false,fmSearchTok=0,fmDeb=null,zxingP=null,
-    fmStream=null,fmScanGen=0,fmFacing='environment',fmTorchOn=false,fmHintTimer=null,fmDetectTimer=null;
+    fmStream=null,fmScanGen=0,fmFacing='environment',fmTorchOn=false,fmHintTimer=null,fmDetectTimer=null,
+    fmCanvas=null,fmRvfc=null,fmLastTry=0,fmTryCount=0,fmNativeFails=0;
 function isHac(f){return /hacendado/i.test(f.brand||'')||/hacendado/i.test(f.name||'');}
 function offNum(v){return (typeof v==='number'&&isFinite(v))?v:null;}
 /* porción del envase según Open Food Facts; el 100 g por defecto se descarta */
@@ -4161,15 +4162,40 @@ function makeReader(Z){
   if(Z.DecodeHintType.ALSO_INVERTED!==undefined)hints.set(Z.DecodeHintType.ALSO_INVERTED,true);
   return new Z.BrowserMultiFormatReader(hints,120);
 }
+/* Lector en vivo: bucle propio, sin decodeFromConstraints de ZXing.
+   En iPhone ese bucle interno decodificaba el frame completo a
+   1920×1080 con 9 formatos y TRY_HARDER: cada intento tardaba tanto
+   que apenas quedaban frames útiles y no leía ni barras ni QR,
+   aunque la foto (un solo frame grande y quieto) sí leía. Aquí la
+   cámara se abre a mano y se alternan recorte del marco, frame
+   completo reducido e invertido, con los formatos de envase. */
+function makeLiveReader(Z){
+  var hints=new Map();
+  var F=Z.BarcodeFormat;
+  hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,
+    [F.QR_CODE,F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128].filter(function(f){return f!==undefined;}));
+  hints.set(Z.DecodeHintType.TRY_HARDER,true);
+  var reader=new Z.MultiFormatReader();
+  reader.setHints(hints);
+  return reader;
+}
 function stopScan(){
   fmScanGen++;
   if(fmHintTimer){clearTimeout(fmHintTimer);fmHintTimer=null;}
   if(fmDetectTimer){clearTimeout(fmDetectTimer);fmDetectTimer=null;}
+  var video=document.getElementById('fm-video');
+  if(video&&fmRvfc!==null&&video.cancelVideoFrameCallback){
+    try{video.cancelVideoFrameCallback(fmRvfc);}catch(e){}
+  }
+  fmRvfc=null;
   if(fmReader){try{fmReader.reset();}catch(e){}fmReader=null;}
   if(fmStream){fmStream.getTracks().forEach(function(tr){try{tr.stop();}catch(e){}});fmStream=null;}
   fmTorchOn=false;
-  var video=document.getElementById('fm-video');
   if(video)video.srcObject=null;
+}
+function scanMsg(txt){
+  var m=document.getElementById('fm-scanmsg');
+  if(m&&fmMode==='scan'&&!fmFound)m.textContent=txt;
 }
 function scanFound(text){
   if(fmFound)return;
@@ -4184,18 +4210,28 @@ function scanFound(text){
     handleScannedText(text);
   },280);
 }
-function camConstraints(){
-  return {video:{facingMode:{ideal:fmFacing},width:{ideal:1920},height:{ideal:1080},
-    advanced:[{focusMode:'continuous'}]},audio:false};
+/* Sin focusMode en las constraints iniciales: en iOS puede tumbar la
+   apertura con OverconstrainedError. Se aplica después, solo si la
+   cámara dice que lo soporta (igual que linterna y zoom). Si la
+   configuración buena falla, se reintenta con una simple y luego
+   con cualquier cámara, antes de rendirse. */
+function camConstraintsList(){
+  return [
+    {video:{facingMode:{ideal:fmFacing},width:{ideal:1920},height:{ideal:1080}},audio:false},
+    {video:{facingMode:fmFacing},audio:false},
+    {video:true,audio:false}
+  ];
 }
-/* linterna y zoom solo si la cámara del móvil los ofrece */
 function setupCamControls(stream){
   fmStream=stream;
   var track=stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null;
   if(!track)return;
-  try{track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});}catch(e){}
   var caps={};
   try{caps=track.getCapabilities?track.getCapabilities():{};}catch(e){}
+  var adv=[];
+  if(caps.focusMode&&caps.focusMode.indexOf('continuous')>=0)adv.push({focusMode:'continuous'});
+  if(caps.exposureMode&&caps.exposureMode.indexOf('continuous')>=0)adv.push({exposureMode:'continuous'});
+  if(adv.length){try{track.applyConstraints({advanced:adv}).catch(function(){});}catch(e){}}
   var torch=document.getElementById('fm-torch');
   if(torch&&caps.torch){
     torch.hidden=false;
@@ -4217,6 +4253,174 @@ function setupCamControls(stream){
     };
   }
 }
+/* Espera a que el video dé frames de verdad (tamaño > 0), no solo a
+   que getUserMedia resuelva: en iOS a veces abre «en negro». */
+function waitFrames(video,gen){
+  return new Promise(function(resolve){
+    var t0=Date.now();
+    var check=function(){
+      if(gen!==fmScanGen||fmMode!=='scan'){resolve(false);return;}
+      if(video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0){resolve(true);return;}
+      if(Date.now()-t0>3500){resolve(false);return;}
+      setTimeout(check,100);
+    };
+    check();
+  });
+}
+function openCamera(gen,video){
+  var list=camConstraintsList();
+  var attempt=function(i){
+    return navigator.mediaDevices.getUserMedia(list[i]).then(function(stream){
+      if(gen!==fmScanGen||fmMode!=='scan'){
+        stream.getTracks().forEach(function(tr){tr.stop();});
+        return null;
+      }
+      setupCamControls(stream);
+      video.srcObject=stream;
+      var playP=null;
+      try{playP=video.play();}catch(e){}
+      if(playP&&playP.catch)playP.catch(function(){});
+      return waitFrames(video,gen).then(function(ok){
+        if(gen!==fmScanGen||fmMode!=='scan')return null;
+        if(ok)return stream;
+        stream.getTracks().forEach(function(tr){try{tr.stop();}catch(e){}});
+        if(fmStream===stream)fmStream=null;
+        video.srcObject=null;
+        if(i<list.length-1){
+          scanMsg('La cámara tarda en dar imagen; probando otra configuración…');
+          return attempt(i+1);
+        }
+        var err=new Error('sin imagen');err.name='NoFramesError';throw err;
+      });
+    }).catch(function(err){
+      if(gen!==fmScanGen)throw err;
+      var name=err&&err.name;
+      if(i<list.length-1&&name!=='NotAllowedError'&&name!=='SecurityError'&&name!=='NoFramesError')
+        return attempt(i+1);
+      throw err;
+    });
+  };
+  return attempt(0);
+}
+/* Dibuja el intento en un canvas reutilizable. El recorte se calcula
+   sobre lo que se ve (object-fit:cover en un cuadrado), no sobre el
+   frame entero: el marco verde es el 76% central de lo visible, y se
+   deja un margen alrededor para las zonas tranquilas del código.
+   Todo se capa a 1280 px en el lado mayor para que cada intento sea
+   rápido y quepan 6-10 por segundo. */
+function drawAttempt(video,kind){
+  var vw=video.videoWidth,vh=video.videoHeight;
+  if(!vw||!vh)return null;
+  var sx=0,sy=0,sw=vw,sh=vh;
+  if(kind==='crop'||kind==='cropSmall'){
+    var cw=video.clientWidth||vw,ch=video.clientHeight||vh;
+    var scale=Math.max(cw/vw,ch/vh);
+    var visW=cw/scale,visH=ch/scale;
+    sx=(vw-visW)/2+visW*0.07;sw=visW*0.86;
+    sy=(vh-visH)/2+visH*0.17;sh=visH*0.66;
+    if(sx<0){sw+=sx;sx=0;}
+    if(sy<0){sh+=sy;sy=0;}
+    if(sx+sw>vw)sw=vw-sx;
+    if(sy+sh>vh)sh=vh-sy;
+    if(sw<40||sh<40){sx=0;sy=0;sw=vw;sh=vh;}
+  }
+  /* el recorte reducido promedia píxeles: un código desenfocado o con
+     ruido se lee a veces mejor pequeño que a resolución nativa */
+  var k=Math.min(1,(kind==='cropSmall'?640:1280)/Math.max(sw,sh));
+  var ow=Math.max(2,Math.round(sw*k)),oh=Math.max(2,Math.round(sh*k));
+  if(!fmCanvas)fmCanvas=document.createElement('canvas');
+  if(fmCanvas.width!==ow)fmCanvas.width=ow;
+  if(fmCanvas.height!==oh)fmCanvas.height=oh;
+  var ctx=fmCanvas.getContext('2d',{willReadFrequently:true});
+  if(!ctx)return null;
+  ctx.drawImage(video,sx,sy,sw,sh,0,0,ow,oh);
+  return fmCanvas;
+}
+var FM_TRIES=['crop','full','cropInv','cropSmall','full','crop','cropSmall','full'];
+function decodeAttempt(Z,reader,video){
+  var kind=FM_TRIES[fmTryCount%FM_TRIES.length];
+  fmTryCount++;
+  var invert=kind==='cropInv';
+  var canvas=drawAttempt(video,invert?'crop':kind);
+  if(!canvas)return null;
+  var source=new Z.HTMLCanvasElementLuminanceSource(canvas);
+  if(invert&&Z.InvertedLuminanceSource)source=new Z.InvertedLuminanceSource(source);
+  var bitmap=new Z.BinaryBitmap(new Z.HybridBinarizer(source));
+  try{
+    var result=reader.decodeWithState(bitmap);
+    return result?result.getText():null;
+  }catch(e){return null;}
+}
+/* Bucle de lectura: requestVideoFrameCallback si existe (decodifica
+   sobre frame recién presentado), si no temporizador adaptativo
+   según lo que tardó el intento anterior. Nunca se encola trabajo:
+   un intento cada ~110 ms como mucho, y si tarda, se espera. */
+function scanLoop(gen,video,st){
+  var busy=false,schedTok=0;
+  var schedule=function(delay){
+    if(gen!==fmScanGen||fmMode!=='scan'||fmFound)return;
+    var tok=++schedTok;
+    var fire=function(){if(tok!==schedTok)return;schedTok++;tick();};
+    if(video.requestVideoFrameCallback&&!video.paused){
+      fmRvfc=video.requestVideoFrameCallback(function(){fmRvfc=null;fire();});
+      /* watchdog: si el video se pausa o sale de pantalla, el
+         callback de frame puede no llegar nunca */
+      fmDetectTimer=setTimeout(fire,450);
+    }else{
+      fmDetectTimer=setTimeout(fire,Math.max(30,delay||0));
+    }
+  };
+  var tick=function(){
+    if(gen!==fmScanGen||fmMode!=='scan'||fmFound||busy)return;
+    var wait=110-(Date.now()-fmLastTry);
+    if(wait>0){schedule(wait);return;}
+    if(!video.videoWidth||video.readyState<2){schedule(120);return;}
+    if(video.paused){
+      try{var pp=video.play();if(pp&&pp.catch)pp.catch(function(){});}catch(e){}
+    }
+    fmLastTry=Date.now();
+    if(st.detector){
+      busy=true;
+      st.detector.detect(video).then(function(codes){
+        busy=false;fmNativeFails=0;
+        if(gen!==fmScanGen||fmMode!=='scan'||fmFound)return;
+        if(codes&&codes.length&&codes[0].rawValue){scanFound(codes[0].rawValue);return;}
+        schedule(60);
+      }).catch(function(){
+        busy=false;
+        if(gen!==fmScanGen||fmMode!=='scan'||fmFound)return;
+        fmNativeFails++;
+        if(fmNativeFails>=5&&st.zxingReady){
+          /* el lector nativo falla en esta sesión: se sigue con
+             ZXing sin cerrar la cámara */
+          st.zxingReady.then(function(zx){
+            if(gen!==fmScanGen||fmMode!=='scan'||fmFound)return;
+            if(zx){st.detector=null;st.Z=zx.Z;st.reader=zx.reader;fmReader=zx.reader;}
+            fmNativeFails=0;
+            schedule(60);
+          });
+          return;
+        }
+        schedule(200);
+      });
+      return;
+    }
+    var t0=Date.now(),text=null;
+    try{text=decodeAttempt(st.Z,st.reader,video);}catch(e){text=null;}
+    if(text){scanFound(text);return;}
+    schedule(Math.max(40,140-(Date.now()-t0)));
+  };
+  tick();
+}
+function nativeDetector(){
+  if(!window.BarcodeDetector||!BarcodeDetector.getSupportedFormats)return Promise.resolve(null);
+  return BarcodeDetector.getSupportedFormats().then(function(supported){
+    var wanted=['qr_code','ean_13','ean_8','upc_a','upc_e','code_128']
+      .filter(function(f){return supported.indexOf(f)>=0;});
+    if(wanted.indexOf('qr_code')<0||wanted.indexOf('ean_13')<0)return null;
+    return new BarcodeDetector({formats:wanted});
+  }).catch(function(){return null;});
+}
 function startScan(){
   fmMsg2='';
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
@@ -4228,64 +4432,56 @@ function startScan(){
   var gen=fmScanGen;
   var video=document.getElementById('fm-video');
   if(!video)return;
+  fmLastTry=0;fmTryCount=0;fmNativeFails=0;
   video.onclick=function(){
     var track=fmStream&&fmStream.getVideoTracks()[0];
-    if(track)try{track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});}catch(e){}
+    if(!track)return;
+    var caps={};
+    try{caps=track.getCapabilities?track.getCapabilities():{};}catch(e){}
+    if(caps.focusMode&&caps.focusMode.indexOf('continuous')>=0){
+      try{track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(function(){});}catch(e){}
+    }
   };
-  fmHintTimer=setTimeout(function(){
-    var m=document.getElementById('fm-scanmsg');
-    if(m&&fmMode==='scan'&&!fmFound)
-      m.textContent='¿No lo lee? Acércate despacio, busca luz sin reflejos, toca la imagen para enfocar o hazle una foto.';
-  },12000);
   var ready=function(){
-    var m=document.getElementById('fm-scanmsg');
-    if(m&&fmMode==='scan'&&!fmFound)
-      m.textContent='Mete el código de barras o el QR dentro del recuadro, a unos 15 cm. Toca la imagen para enfocar.';
+    scanMsg('Mete el código de barras o el QR dentro del recuadro, a unos 10-20 cm y ocupando buena parte del marco. Luz sin reflejos; toca la imagen para enfocar.');
+    if(fmHintTimer)clearTimeout(fmHintTimer);
+    fmHintTimer=setTimeout(function(){
+      scanMsg('¿No lo lee? Aléjate un poco, gira el envase para quitar reflejos, toca la imagen para enfocar o toca «Foto al código», que lee la foto fija.');
+    },9000);
   };
-  var fail=function(){
+  var fail=function(err){
     if(gen!==fmScanGen)return;
     stopScan();fmMode='menu';
-    fmMsg2='No se pudo abrir la cámara (permiso denegado o no disponible). Haz una foto al código o escríbelo a mano debajo.';
+    var name=err&&err.name;
+    fmMsg2=name==='NotAllowedError'||name==='SecurityError'
+      ?'Sin permiso de cámara no puedo escanear en directo. Actívalo en los ajustes del navegador o haz una foto al código.'
+      :name==='NoFramesError'
+      ?'La cámara se abre pero no da imagen. Haz una foto al código o escríbelo a mano debajo.'
+      :'No se pudo abrir la cámara. Haz una foto al código o escríbelo a mano debajo.';
     renderFood();
   };
-  /* lector nativo del navegador cuando existe (más rápido); si no, ZXing */
-  var nativeP=null;
-  if(window.BarcodeDetector&&BarcodeDetector.getSupportedFormats){
-    nativeP=BarcodeDetector.getSupportedFormats().then(function(supported){
-      var wanted=['qr_code','ean_13','ean_8','upc_a','upc_e','code_128','code_39','itf','data_matrix']
-        .filter(function(f){return supported.indexOf(f)>=0;});
-      if(wanted.indexOf('qr_code')<0||wanted.indexOf('ean_13')<0)return null;
-      return new BarcodeDetector({formats:wanted});
-    }).catch(function(){return null;});
-  }
-  Promise.resolve(nativeP).then(function(detector){
+  /* cámara, lector nativo y ZXing se preparan en paralelo: la imagen
+     se ve cuanto antes y ZXing queda listo de reserva */
+  var zxingReady=loadZXing().then(function(Z){
+    return {Z:Z,reader:makeLiveReader(Z)};
+  }).catch(function(){return null;});
+  Promise.all([openCamera(gen,video),nativeDetector()]).then(function(res){
     if(gen!==fmScanGen||fmMode!=='scan')return null;
+    var detector=res[1];
+    ready();
     if(detector){
-      return navigator.mediaDevices.getUserMedia(camConstraints()).then(function(stream){
-        if(gen!==fmScanGen){stream.getTracks().forEach(function(tr){tr.stop();});return;}
-        video.srcObject=stream;
-        setupCamControls(stream);
-        var playP=video.play();if(playP&&playP.catch)playP.catch(function(){});
-        ready();
-        var tick=function(){
-          if(gen!==fmScanGen||fmMode!=='scan'||fmFound)return;
-          detector.detect(video).then(function(codes){
-            if(codes&&codes.length&&codes[0].rawValue){scanFound(codes[0].rawValue);return;}
-            fmDetectTimer=setTimeout(tick,120);
-          }).catch(function(){fmDetectTimer=setTimeout(tick,300);});
-        };
-        tick();
-      });
+      scanLoop(gen,video,{detector:detector,Z:null,reader:null,zxingReady:zxingReady});
+      return null;
     }
-    return loadZXing().then(function(Z){
-      if(gen!==fmScanGen||fmMode!=='scan')return null;
-      var reader=makeReader(Z);fmReader=reader;
-      return reader.decodeFromConstraints(camConstraints(),video,function(result){
-        if(result)scanFound(result.getText());
-      }).then(function(){
-        if(video.srcObject)setupCamControls(video.srcObject);
-        ready();
-      });
+    return zxingReady.then(function(zx){
+      if(gen!==fmScanGen||fmMode!=='scan')return;
+      if(!zx){
+        stopScan();fmMode='menu';
+        fmMsg2='No se pudo cargar el lector de códigos. Revisa la conexión, busca el alimento por nombre o escribe el código a mano.';
+        renderFood();return;
+      }
+      fmReader=zx.reader;
+      scanLoop(gen,video,{detector:null,Z:zx.Z,reader:zx.reader,zxingReady:zxingReady});
     });
   }).catch(fail);
 }
@@ -4339,10 +4535,15 @@ function renderFmTop(){
       '<span class="fcorner fc-bl"></span><span class="fcorner fc-br"></span><span class="fline"></span></div></div>'+
       '<p class="note" id="fm-scanmsg" aria-live="polite">Abriendo la cámara…</p>'+
       '<div class="fcamctl"><button type="button" class="reset ghost" id="fm-torch" aria-pressed="false" hidden>Linterna</button>'+
+      '<button type="button" class="reset ghost" id="fm-scanphoto">Foto al código</button>'+
       '<button type="button" class="reset ghost" id="fm-flip">Cambiar cámara</button>'+
       '<button type="button" class="reset ghost" id="fm-stop">Parar cámara</button>'+
       '<label class="fzoom" id="fm-zoomwrap" hidden>Zoom<input type="range" id="fm-zoom" aria-label="Zoom de la cámara"></label></div></div>';
     top.querySelector('#fm-stop').onclick=function(){stopScan();fmMode='menu';renderFood();};
+    top.querySelector('#fm-scanphoto').onclick=function(){
+      stopScan();fmMode='menu';foodManual=true;renderFood();
+      var b=document.getElementById('fm-photo');if(b)b.click();
+    };
     top.querySelector('#fm-flip').onclick=function(){
       fmFacing=fmFacing==='environment'?'user':'environment';startScan();};
     return;
