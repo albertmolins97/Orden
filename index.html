@@ -1361,7 +1361,7 @@ header p{font-size:.85rem}
     <section>
       <h2>Copia de seguridad</h2>
       <p class="note">Guarda un archivo con tu rutina, pesos y bitácora. Te sirve para no perder nada si cambias de móvil o borras los datos del navegador, y para pasarlo a otro dispositivo.</p>
-      <div class="ctarow"><button type="button" class="reset" id="bkdown">Guardar copia</button><label class="reset ghost filebtn">Restaurar copia<input type="file" id="bkup" accept="application/json,.json"></label></div>
+      <div class="ctarow"><button type="button" class="reset" id="bkdown">Guardar copia</button><a class="reset ghost" id="bkdl" download hidden>Descargar archivo</a><label class="reset ghost filebtn">Restaurar copia<input type="file" id="bkup" accept="application/json,.json"></label></div>
       <p class="addmsg" id="bkmsg" aria-live="polite"></p>
       <textarea id="bktext" class="askq" rows="4" readonly hidden aria-label="Copia de seguridad en texto"></textarea>
     </section>
@@ -5091,12 +5091,41 @@ function checkMilestone(){
 
 /* ---------- copia de seguridad ---------- */
 document.getElementById('bkdown').addEventListener('click',function(){
-  var msg=document.getElementById('bkmsg'),ta=document.getElementById('bktext');
-  var data=JSON.stringify({app:'ordencli',v:1,saved:Date.now(),state:snapshot(),log:log});
-  var name='orden-copia-'+iso(Date.now())+'.json';
-  if(downloads){downloads.save({filename:name,data:data}).then(function(){msg.textContent='✓ Copia guardada';}).catch(function(e){msg.textContent=e&&e.code==='declined'?'Guardado cancelado.':'No se ha podido guardar el archivo. Copia el texto de abajo y guárdalo en tus notas.';ta.hidden=false;ta.value=data;});return;}
-  ta.hidden=false;ta.value=data;ta.select();
-  try{navigator.clipboard.writeText(data).then(function(){msg.textContent='✓ Copia copiada. Pégala en tus notas para guardarla.';},function(){msg.textContent='Selecciona el texto de abajo, cópialo y guárdalo en tus notas.';});}catch(e){msg.textContent='Selecciona el texto de abajo, cópialo y guárdalo en tus notas.';}
+  var msg=document.getElementById('bkmsg'),ta=document.getElementById('bktext'),dl=document.getElementById('bkdl');
+  var data,name,file=null;
+  try{data=JSON.stringify({app:'ordencli',v:1,saved:Date.now(),state:snapshot(),log:log});name='orden-copia-'+iso(Date.now())+'.json';file=new File([data],name,{type:'application/json'});}
+  catch(e){msg.textContent='No se ha podido preparar la copia. Inténtalo de nuevo.';return;}
+  function showText(text){
+    ta.hidden=false;ta.value=data;
+    try{dl.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));dl.setAttribute('download',name);dl.hidden=false;}catch(e){}
+    msg.textContent=text;
+    ta.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  /* Compartir sale del toque mismo: en iPhone no puede haber esperas antes.
+     Todo sigue en este dispositivo; solo se comparte si el usuario lo toca. */
+  var canShare=false;
+  try{canShare=!!(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})));}catch(e){canShare=false;}
+  if(canShare){
+    var shared;
+    try{shared=navigator.share({files:[file],title:'Copia de seguridad de Orden'});}
+    catch(e){showText('Tu móvil no ha dejado compartir el archivo. Copia el texto de abajo y guárdalo en tus notas, o toca «Descargar archivo».');return;}
+    if(shared&&shared.then)shared.then(function(){msg.textContent='✓ Copia compartida. Guárdala donde la hayas enviado para poder restaurarla.';})
+      .catch(function(e){
+        if(e&&e.name==='AbortError')msg.textContent='Compartir cancelado. Puedes volver a tocar «Guardar copia».';
+        else showText('Tu móvil no ha dejado compartir el archivo. Copia el texto de abajo y guárdalo en tus notas, o toca «Descargar archivo».');
+      });
+    return;
+  }
+  if(downloads){
+    downloads.save({filename:name,data:data}).then(function(){msg.textContent='✓ Copia guardada';})
+      .catch(function(e){
+        if(e&&e.code==='declined')msg.textContent='Guardado cancelado.';
+        else showText('No se ha podido guardar el archivo. Copia el texto de abajo y guárdalo en tus notas, o toca «Descargar archivo».');
+      });
+    return;
+  }
+  showText('Copia el texto de abajo y guárdalo en tus notas para poder restaurarlo, o toca «Descargar archivo».');
+  try{navigator.clipboard.writeText(data).then(function(){msg.textContent='✓ Copia copiada. Pégala en tus notas para guardarla. También tienes el texto abajo y «Descargar archivo».';},function(){});}catch(e){}
 });
 document.getElementById('bkup').addEventListener('change',function(ev){
   var f=ev.target.files&&ev.target.files[0],msg=document.getElementById('bkmsg');if(!f)return;
@@ -5266,11 +5295,32 @@ function makeCollage(a,b){
     rows.forEach(function(s,ri){if(ri)x.fillRect(0,HD+ri*CH-2,W,4);x.font='600 24px "IBM Plex Mono",ui-monospace,monospace';var tw=x.measureText(s.toUpperCase()).width+28;x.fillStyle='rgba(0,0,0,.55)';x.fillRect(16,HD+ri*CH+16,tw,40);x.fillStyle='#fff';x.textAlign='left';x.fillText(s.toUpperCase(),30,HD+ri*CH+37);x.textAlign='center';});
     x.fillStyle='#ededea';x.font='500 22px "IBM Plex Mono",ui-monospace,monospace';x.fillText(((state.plan&&state.plan.name)?state.plan.name+' · ':'')+'Asesoría Albert Molins',W/2,Hh-FT/2);
     c.toBlob(function(blob){
-      var u=URL.createObjectURL(blob),name='progreso-'+(same?a:a+'-a-'+b)+'.jpg';
-      out.innerHTML='<img class="phres" src="'+u+'" alt="Comparativa de fotos de progreso"><div class="ctarow"><button type="button" class="reset" id="phsave">Guardar imagen</button><span class="addmsg" id="phsm" aria-live="polite">'+(downloads?'':'Mantén pulsada la imagen para guardarla.')+'</span></div>';
+      if(!blob){out.innerHTML='<p class="note">No se ha podido crear la comparativa. Inténtalo de nuevo.</p>';return;}
+      var u=URL.createObjectURL(blob),name='progreso-'+(same?a:a+'-a-'+b)+'.jpg',file=null;
+      /* Fichero preparado ya, al crear la imagen: compartir en iPhone tiene
+         que salir del toque mismo, sin esperas. */
+      try{file=new File([blob],name,{type:'image/jpeg'});}catch(e){file=null;}
+      out.innerHTML='<img class="phres" src="'+u+'" alt="Comparativa de fotos de progreso"><div class="ctarow"><button type="button" class="reset" id="phsave">Compartir imagen</button><a class="reset ghost" id="phdl" download="'+name+'" href="'+u+'">Descargar imagen</a><span class="addmsg" id="phsm" aria-live="polite">Toca «Compartir imagen» para guardarla en Fotos o enviársela a Albert. Si tu móvil no lo permite, mantén pulsada la imagen y elige «Guardar imagen».</span></div>';
       document.getElementById('phsave').onclick=function(){var m=document.getElementById('phsm');
-        if(downloads){downloads.save({filename:name,data:blob}).then(function(){m.textContent='✓ Imagen guardada. Envíasela a Albert por WhatsApp.';}).catch(function(e){m.textContent=e&&e.code==='declined'?'Guardado cancelado.':'Mantén pulsada la imagen para guardarla.';});return;}
-        try{var aEl=document.createElement('a');aEl.href=u;aEl.download=name;document.body.appendChild(aEl);aEl.click();aEl.remove();m.textContent='Si no se ha descargado, mantén pulsada la imagen para guardarla.';}catch(e){m.textContent='Mantén pulsada la imagen para guardarla.';}};
+        if(!file){m.textContent='Mantén pulsada la imagen y elige «Guardar imagen» o «Añadir a Fotos».';return;}
+        var canShare=false;
+        try{canShare=!!(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})));}catch(e){canShare=false;}
+        if(canShare){
+          var shared;
+          try{shared=navigator.share({files:[file],title:'Foto de progreso'});}
+          catch(e){m.textContent='Tu móvil no ha dejado compartirla directamente. Mantén pulsada la imagen y elige «Guardar imagen», o usa «Descargar imagen».';return;}
+          if(shared&&shared.then)shared.then(function(){m.textContent='✓ Listo. Si no se guardó, mantén pulsada la imagen y elige «Guardar imagen».';})
+            .catch(function(e){
+              if(e&&e.name==='AbortError')m.textContent='Compartir cancelado. Puedes volver a tocar «Compartir imagen» o mantener pulsada la imagen para guardarla.';
+              else m.textContent='Tu móvil no ha dejado compartirla directamente. Mantén pulsada la imagen y elige «Guardar imagen», o usa «Descargar imagen».';
+            });
+          return;
+        }
+        if(downloads){downloads.save({filename:name,data:blob}).then(function(){m.textContent='✓ Imagen guardada. Envíasela a Albert por WhatsApp.';}).catch(function(e){m.textContent=e&&e.code==='declined'?'Guardado cancelado.':'Mantén pulsada la imagen y elige «Guardar imagen», o usa «Descargar imagen».';});return;}
+        m.textContent='Tu móvil no permite compartirla directamente desde aquí. Mantén pulsada la imagen y elige «Guardar imagen» o «Añadir a Fotos», o usa «Descargar imagen».';};
+      document.getElementById('phdl').onclick=function(){var m=document.getElementById('phsm');
+        if(downloads){downloads.save({filename:name,data:blob}).then(function(){m.textContent='✓ Imagen guardada. Envíasela a Albert por WhatsApp.';}).catch(function(e){m.textContent=e&&e.code==='declined'?'Guardado cancelado.':'Mantén pulsada la imagen y elige «Guardar imagen».';});return false;}
+        m.textContent='Si se abre la imagen a pantalla completa, manténla pulsada y elige «Guardar imagen».';};
       out.querySelector('.phres').scrollIntoView({behavior:'smooth',block:'nearest'});
     },'image/jpeg',0.85);
   }).catch(function(){out.innerHTML='<p class="note">No se ha podido crear la comparativa.</p>';});
