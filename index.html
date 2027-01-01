@@ -314,7 +314,10 @@ body.noscroll{overflow:hidden}
 .filebtn{position:relative;overflow:hidden;align-self:flex-start;cursor:pointer}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .shact{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
-.shmsg{font-family:var(--f-mono);font-size:.75rem;color:var(--muted)}
+.shmsg{font-family:var(--f-mono);font-size:.75rem;color:var(--muted);flex:1 1 100%;line-height:1.5}
+.shfallback{border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
+.shfallback p{margin:0;font-size:.92rem;color:var(--muted);max-width:34ch}
+.shfallback img{display:block;width:min(300px,100%);aspect-ratio:9/16;border-radius:8px;border:1px solid var(--line);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
 @media (max-width:600px){.shbody{grid-template-columns:1fr}.shprev img{max-width:220px;margin:0 auto}}
 
 /* desplegable */
@@ -2651,6 +2654,7 @@ askStop.addEventListener('click',function(){if(askCtl)askCtl.abort();});
    11b. Crear historia
    ========================================================= */
 var downloads=null,storyEntry=null,storyImg=null,storyCanvas=document.createElement('canvas');
+var storyFile=null,storyDataUrl='',storyBlobUrl='',storyPaintSeq=0;
 var sheet=document.createElement('div');sheet.className='sheet';sheet.hidden=true;
 sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');sheet.setAttribute('aria-label','Crear historia');
 function seg(name,items){return '<div class="seg" data-g="'+name+'" role="group">'+items.map(function(i){return '<button type="button" data-v="'+i.id+'" aria-pressed="false">'+(i.html||esc(i.label))+'</button>';}).join('')+'</div>';}
@@ -2663,7 +2667,8 @@ sheet.innerHTML='<div class="sheetin">'+
     '<div class="shtheme"><span class="eyebrow">Fondo</span>'+seg('theme',[{id:'light',label:'Claro'},{id:'dark',label:'Oscuro'}])+'</div>'+
     '<div class="shphoto" hidden><span class="eyebrow">Foto</span><label class="reset ghost filebtn">Elegir foto<input type="file" id="storyfile" accept="image/*"></label></div>'+
     '<label class="eyebrow" for="storyhandle">Usuario</label><input id="storyhandle" class="shinput" type="text">'+
-    '<div class="shact"><button type="button" class="reset shsave">Guardar imagen</button><span class="shmsg" aria-live="polite"></span></div>'+
+    '<div class="shact"><button type="button" class="reset shsave">Compartir historia</button><a class="reset ghost shdl" download>Descargar imagen</a><span class="shmsg" aria-live="polite"></span></div>'+
+    '<div class="shfallback" hidden><b>Guárdala así</b><p>Mantén pulsada esta imagen y elige <b>Guardar imagen</b> o <b>Añadir a Fotos</b>. Después súbela a tu historia desde Instagram.</p><img class="shfbimg" alt="Historia lista para guardar"></div>'+
   '</div></div></div>';
 document.body.appendChild(sheet);
 function prefs(){var p=Object.assign({style:'A',logo:'2C',theme:'dark',handle:(state.plan&&state.plan.handle)||''},state.share||{});p.credit=BRAND.name+' · @'+BRAND.ig;if(!StoryCard.LOGOS.some(function(l){return l.id===p.logo;}))p.logo='2C';return p;}
@@ -2678,20 +2683,67 @@ function drawLogoChips(){
   var dark=true;
   sheet.querySelectorAll('.lgc').forEach(function(c){var x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);StoryCard.drawLogo(x,c.dataset.l,110,40,74,dark?'#ededea':'#151515','center');});
 }
+function storyName(){
+  var base=String((storyEntry&&LABEL[storyEntry.s])||'sesion').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'sesion';
+  return base+'-'+iso(storyEntry?storyEntry.date:Date.now())+'.jpg';
+}
 function paintStory(){
   if(!storyEntry)return;
-  var p=prefs();
+  var p=prefs(),msg=sheet.querySelector('.shmsg');
   sheet.querySelectorAll('.seg').forEach(function(g){var v=p[g.dataset.g];g.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.v===v?'true':'false');});});
   sheet.querySelector('.shtheme').hidden=p.style==='C';
   sheet.querySelector('.shphoto').hidden=p.style!=='C';
-  StoryCard.render(storyCanvas,storyData(storyEntry),p,storyImg);
-  try{sheet.querySelector('.shprev img').src=storyCanvas.toDataURL('image/png');}catch(e){}
+  try{
+    StoryCard.render(storyCanvas,storyData(storyEntry),p,storyImg);
+    /* JPG: la historia pesa mucho menos que en PNG, sobre todo con foto */
+    storyDataUrl=storyCanvas.toDataURL('image/jpeg',0.92);
+  }catch(e){
+    storyDataUrl='';storyFile=null;
+    msg.textContent='No se ha podido crear la imagen. Prueba con otro estilo o sin foto.';
+    return;
+  }
+  sheet.querySelector('.shprev img').src=storyDataUrl;
+  var fb=sheet.querySelector('.shfallback');
+  if(!fb.hidden)sheet.querySelector('.shfbimg').src=storyDataUrl;
+  var dl=sheet.querySelector('.shdl');
+  dl.href=storyDataUrl;dl.setAttribute('download',storyName());
+  /* El fichero se prepara ya, al pintar: en iPhone, compartir tiene que
+     salir del toque mismo; si se espera a generar la imagen después de
+     tocar, Safari lo rechaza y el botón parece no hacer nada. */
+  var seq=++storyPaintSeq,name=storyName();
+  storyFile=null;
+  if(storyCanvas.toBlob)storyCanvas.toBlob(function(blob){
+    if(seq!==storyPaintSeq||!blob)return;
+    try{storyFile=new File([blob],name,{type:'image/jpeg'});}catch(e){storyFile=null;}
+    if(storyBlobUrl)URL.revokeObjectURL(storyBlobUrl);
+    storyBlobUrl=URL.createObjectURL(blob);
+    dl.href=storyBlobUrl;dl.setAttribute('download',name);
+  },'image/jpeg',0.92);
+}
+function storyFileNow(){
+  if(storyFile)return storyFile;
+  if(!storyDataUrl)paintStory();
+  if(!storyDataUrl)return null;
+  try{
+    var b64=storyDataUrl.split(',')[1],bin=atob(b64),bytes=new Uint8Array(bin.length);
+    for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    storyFile=new File([bytes],storyName(),{type:'image/jpeg'});
+    return storyFile;
+  }catch(e){return null;}
+}
+function showStoryFallback(text){
+  var fb=sheet.querySelector('.shfallback');
+  if(storyDataUrl)sheet.querySelector('.shfbimg').src=storyDataUrl;
+  fb.hidden=false;
+  sheet.querySelector('.shmsg').textContent=text;
+  setTimeout(function(){fb.scrollIntoView({behavior:'smooth',block:'start'});},50);
 }
 function openStory(id){
   storyEntry=log.find(function(e){return e.id===id;});if(!storyEntry)return;
   sheet.hidden=false;document.body.classList.add('noscroll');
   sheet.querySelector('#storyhandle').value=prefs().handle;
-  sheet.querySelector('.shmsg').textContent=downloads?'':'Mantén pulsada la imagen para guardarla en tu móvil.';
+  sheet.querySelector('.shfallback').hidden=true;
+  sheet.querySelector('.shmsg').textContent='Toca «Compartir historia» y elige Instagram. Si tu móvil no lo permite, te enseño cómo guardarla.';
   StoryCard.onLogoLoad=function(){drawLogoChips();paintStory();};
   StoryCard.fontsReady().then(function(){drawLogoChips();paintStory();});
   drawLogoChips();paintStory();
@@ -2712,13 +2764,46 @@ sheet.querySelector('#storyfile').addEventListener('change',function(e){
 });
 sheet.querySelector('.shsave').addEventListener('click',function(){
   var msg=sheet.querySelector('.shmsg');
-  if(!downloads){msg.textContent='Mantén pulsada la imagen para guardarla en tu móvil.';return;}
-  storyCanvas.toBlob(function(blob){
-    if(!blob){msg.textContent='No se ha podido crear la imagen.';return;}
-    var name=String(LABEL[storyEntry.s]||'sesion').toLowerCase().replace(/\s+/g,'-')+'-'+iso(storyEntry.date)+'.png';
-    downloads.save({filename:name,data:blob}).then(function(){msg.textContent='✓ Imagen guardada';})
-      .catch(function(e){msg.textContent=e&&e.code==='declined'?'Guardado cancelado.':'No se ha podido guardar. Mantén pulsada la imagen para guardarla.';});
-  },'image/png');
+  if(!storyEntry){msg.textContent='Elige primero una sesión para crear su historia.';return;}
+  var file=storyFileNow();
+  if(!file||!storyDataUrl){msg.textContent='No se ha podido crear la imagen. Prueba con otro estilo o sin foto.';return;}
+  var canShare=false;
+  try{canShare=!!(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})));}catch(e){canShare=false;}
+  if(canShare){
+    /* Sin esperas entre el toque y compartir: iPhone lo exige. */
+    var shared;
+    try{shared=navigator.share({files:[file],title:'Historia de entreno'});}
+    catch(e){showStoryFallback('Tu móvil no ha dejado compartirla directamente. Guárdala así y súbela desde Instagram:');return;}
+    if(shared&&shared.then)shared.then(function(){msg.textContent='✓ Listo. Si Instagram no la cogió, vuelve a tocar «Compartir historia».';})
+      .catch(function(e){
+        if(e&&e.name==='AbortError')msg.textContent='Compartir cancelado. Puedes volver a tocar «Compartir historia» o usar «Descargar imagen».';
+        else showStoryFallback('Tu móvil no ha dejado compartirla directamente. Guárdala así y súbela desde Instagram:');
+      });
+    return;
+  }
+  if(downloads){
+    downloads.save({filename:file.name,data:file}).then(function(){msg.textContent='✓ Imagen guardada';})
+      .catch(function(e){
+        if(e&&e.code==='declined')msg.textContent='Guardado cancelado.';
+        else showStoryFallback('No se ha podido guardar directamente. Guárdala así y súbela desde Instagram:');
+      });
+    return;
+  }
+  showStoryFallback('Tu móvil no permite compartirla directamente desde aquí. Guárdala así y súbela desde Instagram:');
+});
+sheet.querySelector('.shdl').addEventListener('click',function(e){
+  var msg=sheet.querySelector('.shmsg'),file=storyFileNow();
+  if(!file||!storyDataUrl){e.preventDefault();msg.textContent='No se ha podido crear la imagen. Prueba con otro estilo o sin foto.';return;}
+  if(downloads){
+    e.preventDefault();
+    downloads.save({filename:file.name,data:file}).then(function(){msg.textContent='✓ Imagen guardada';})
+      .catch(function(err){
+        if(err&&err.code==='declined')msg.textContent='Guardado cancelado.';
+        else showStoryFallback('No se ha podido descargar directamente. Guárdala así y súbela desde Instagram:');
+      });
+    return;
+  }
+  msg.textContent='Si se abre la imagen a pantalla completa, manténla pulsada y elige «Guardar imagen».';
 });
 
 /* =========================================================
